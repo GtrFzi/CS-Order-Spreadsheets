@@ -4,7 +4,7 @@
 
 > Lightweight single-file web app + Google Apps Script backend for bulk order entry, payment-proof photo upload (Google Drive) and order browsing in Google Sheets.
 
-Version: `2026.11.04-c`
+Version: `2026.11.04-d`
 
 ---
 
@@ -29,7 +29,7 @@ Version: `2026.11.04-c`
 
 CS Order is a small internal tool for customer-service teams that receive orders as formatted text messages (for example from WhatsApp or chat) and need to record them in a Google Spreadsheet quickly and consistently.
 
-Instead of copying each field by hand, the user pastes one or many orders into a web page. The page parses the text, normalizes the data, lets the user review and edit it, optionally attaches a payment-proof photo, and sends everything to a Google Sheet through a Google Apps Script Web App.
+Instead of copying each field by hand, the user fills in a web form (default) or pastes one or many orders as text. The page parses and normalizes the data, lets the user review and edit it, optionally attaches a payment-proof photo, and sends everything to a Google Sheet through a Google Apps Script Web App.
 
 The project has only two files, no build step and no external dependencies:
 
@@ -44,8 +44,9 @@ The project has only two files, no build step and no external dependencies:
 
 ### Input Order
 
-- Paste one or many orders at once, one after another.
-- Automatic parsing of the order template (see [Order text format](#order-text-format)).
+- Two input modes: **Form Input** (default) and **Paste Text**. Both add orders to the same batch preview, so they can be mixed.
+- **Form Input:** typed fields grouped by customer, product and payment; total payment is calculated automatically (product price + shipping − shipping discount, can be switched off); suggestion lists for ad source, product, payment method, courier, platform, CS and division are built from previously entered values; CS name and division are remembered for the next order. `Ctrl+Enter` adds the order.
+- **Paste Text:** paste one or many orders at once, one after another, with automatic parsing of the order template (see [Order text format](#order-text-format)).
 - Phone numbers are normalized: `08...`, `62...` and `+62...` all become `62...`.
 - Numeric fields are stored as real numbers, exactly as entered.
 - Preview table with validation (a missing name or phone number is highlighted).
@@ -133,47 +134,49 @@ After every later change to `kode.gs`, use **Deploy > Manage deployments > Edit 
 
 ### Step 5 — Start using it
 
-Open **Input Order**, paste orders, review, attach photos if needed and send.
+Open **Input Order**, fill in the form (or switch to **Paste Text**), review the batch, attach photos if needed and send.
 
 ---
 
 ## Order text format
 
-Each order starts with a `Sumber Iklan :` line. The header line (`FORMAT ORDER ...`) is optional. Example:
+This section applies to the **Paste Text** mode. Each order starts with a `Sumber Iklan :` line. The header line (`FORMAT ORDER ...`) is optional. Template (placeholders only):
 
 ```text
-FORMAT ORDER JOSSVIT
+FORMAT ORDER
 
-Sumber Iklan : RIFAI
-Penerima : Andra
-No.HP : 62 83878803998
-Provinsi : Kalimantan Selatan
-Kota : Banjar
-Kecamatan : Gambut
-Alamat : Jl. Ahmad Yani Km. 14.500, Gambut, Kab. Banjar
-Kode Pos : 70652
-Nama Produk : NEXTUGO 60
+Sumber Iklan : <ad source>
+Penerima : <customer name>
+No.HP : <phone number>
+Provinsi : <province>
+Kota : <city>
+Kecamatan : <district>
+Alamat : <full address>
+Kode Pos : <postal code>
+Nama Produk : <product name>
 
 Pembelian Produk
-JV 100 : 0
-JV 200 : 0
-NX30 : 0
-NX60 : 1
-XF30 : 0
-XF60 : 0
+JV 100 : <quantity>
+JV 200 : <quantity>
+NX30 : <quantity>
+NX60 : <quantity>
+XF30 : <quantity>
+XF60 : <quantity>
 
-Harga Produk : 275000
-Ongkir : 73000
-Pot. Ongkir : 15000
-Total Pembayaran : 333000
+Harga Produk : <product price>
+Ongkir : <shipping cost>
+Pot. Ongkir : <shipping discount>
+Total Pembayaran : <total payment>
 
-Metode Pembayaran : COD
-Ekspedisi : JNE REG
-Platform : JNE REG
-Nama CS/CRM : LITA
-Divisi : CS
-Ket.Cust : -
+Metode Pembayaran : <COD / NON COD>
+Ekspedisi : <courier>
+Platform : <platform>
+Nama CS/CRM : <CS name>
+Divisi : <division>
+Ket.Cust : <notes, or ->
 ```
+
+> Replace the placeholders with real values only inside the app. Never commit real customer data (names, phone numbers, addresses, order contents) to this repository.
 
 Paste several orders one after another to send them in one batch. The field labels are matched in Indonesian, as in the template above.
 
@@ -267,4 +270,4 @@ Click **Reload**. If `kode.gs` was changed, make sure the new version was deploy
 
 ## License
 
-Add the license of your choice before publishing (for example MIT), or keep the project private if it contains company-specific logic.
+Released under the [MIT License](LICENSE).
