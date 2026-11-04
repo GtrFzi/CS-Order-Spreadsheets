@@ -4,7 +4,7 @@
 
 > Lightweight single-file web app + Google Apps Script backend for bulk order entry, payment-proof photo upload (Google Drive) and order browsing in Google Sheets.
 
-Version: `2026.11.04-d`
+Version: `2026.11.04-e`
 
 ---
 
@@ -33,10 +33,10 @@ Instead of copying each field by hand, the user fills in a web form (default) or
 
 The project has only two files, no build step and no external dependencies:
 
-| File | Purpose |
-| --- | --- |
-| `index.html` | The whole front end (HTML + CSS + vanilla JavaScript). Open it directly in a browser; no server is required. |
-| `kode.gs` | The Google Apps Script backend. It writes rows to a sheet, stores photos in Google Drive and serves data back to the page. |
+| File         | Purpose                                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `index.html` | The whole front end (HTML + CSS + vanilla JavaScript). Open it directly in a browser; no server is required.               |
+| `kode.gs`    | The Google Apps Script backend. It writes rows to a sheet, stores photos in Google Drive and serves data back to the page. |
 
 ---
 
@@ -65,11 +65,13 @@ The project has only two files, no build step and no external dependencies:
 
 ### Data Order
 
-- Browse the sheet inside the page, newest rows first.
-- Server-side pagination (25 / 50 / 100 / 200 rows per page), so the page stays fast even with tens of thousands of rows.
-- Search by customer name, phone number (`0` / `62` / `+62` are interchangeable), ad source, province, city, district and CS name.
-- Date range filter.
-- A **View** button opens the payment-proof photo in a viewer window.
+- **Instant search:** the selected columns are downloaded once and kept on the device (IndexedDB). Searching, date filtering and paging then run locally in milliseconds (about 2 ms on 7,800 rows in tests), with no round trip to Google. Results update as you type.
+- **Choose how much to load:** pick which columns are loaded (presets: Minimal, Ringkas/Compact, Lengkap/Full, or custom). The fewer columns, the faster the first load and the smaller the local copy. The Date column is always loaded.
+- **Choose where to search:** Name + phone (default), all loaded columns, or any single loaded column. Multiple words must all match.
+- Phone numbers are matched regardless of prefix: `0812…`, `62812…` and `+62812…` find the same order.
+- Date range filter and page sizes of 25 / 50 / 100 / 200 rows. Newest rows first.
+- **Fast updates:** reopening the page shows the local copy immediately, then fetches only new orders in the background (**Sync**). **Reload all** re-downloads everything.
+- A **Detail** button loads the full row (all 27 columns) from the sheet; a **View** button opens the payment-proof photo in a viewer window.
 
 ### Interface
 
@@ -85,7 +87,7 @@ The project has only two files, no build step and no external dependencies:
 
 ```text
 Browser (index.html)
-    |   GET  ?action=ping | list | photo        (read)
+    |   GET  ?action=ping | dump | row | photo  (read)
     |   POST {action:'upload'} | {rows:[...]}    (write)
     v
 Google Apps Script Web App (kode.gs)
@@ -107,12 +109,12 @@ The Web App URL is entered once on the **Integration** page and stored in the br
 2. Replace the default code with the contents of `kode.gs`.
 3. Edit the configuration constants at the top of the file:
 
-| Constant | Description |
-| --- | --- |
-| `SPREADSHEET_ID` | ID of the spreadsheet (the part of its URL between `/d/` and `/edit`). Leave empty if the script was created from inside the spreadsheet (container-bound). |
-| `SHEET_NAME` | Name of the sheet that stores orders. Created automatically if it does not exist. |
-| `TIMEZONE` | Default: `Asia/Jakarta`. |
-| `PHOTO_ROOT_NAME` | Name of the Drive folder for photos (created automatically). |
+| Constant          | Description                                                                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SPREADSHEET_ID`  | ID of the spreadsheet (the part of its URL between `/d/` and `/edit`). Leave empty if the script was created from inside the spreadsheet (container-bound). |
+| `SHEET_NAME`      | Name of the sheet that stores orders. Created automatically if it does not exist.                                                                           |
+| `TIMEZONE`        | Default: `Asia/Jakarta`.                                                                                                                                    |
+| `PHOTO_ROOT_NAME` | Name of the Drive folder for photos (created automatically).                                                                                                |
 
 ### Step 2 — Authorize Google Drive access (once)
 
@@ -206,13 +208,15 @@ Notes:
 
 Defined in `kode.gs`:
 
-| Method | Request | Description |
-| --- | --- | --- |
-| `GET` | `?action=ping` | Connection test |
-| `GET` | `?action=list&page=1&pageSize=50&q=text&from=yyyy-mm-dd&to=yyyy-mm-dd` | Paginated rows, newest first |
-| `GET` | `?action=photo&id=FILE_ID` | Returns a proof photo (base64); only files inside the photo folder are served |
-| `POST` | `{"action":"upload", ...}` | Uploads one photo to Drive |
-| `POST` | `{"rows":[ {...}, ... ]}` | Appends orders to the sheet |
+| Method | Request                                                                | Description                                                                                       |
+| ------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `GET`  | `?action=ping`                                                         | Connection test                                                                                   |
+| `GET`  | `?action=list&page=1&pageSize=50&q=text&from=yyyy-mm-dd&to=yyyy-mm-dd` | Server-side paginated search, newest first (kept for compatibility; the web page now uses `dump`) |
+| `GET`  | `?action=dump&cols=NAMA\|NO.HP&start=2&limit=2000`                     | Returns only the requested columns for a row range (used to build the local search index)         |
+| `GET`  | `?action=row&row=N`                                                    | Returns one full row (used by the Detail view)                                                    |
+| `GET`  | `?action=photo&id=FILE_ID`                                             | Returns a proof photo (base64); only files inside the photo folder are served                     |
+| `POST` | `{"action":"upload", ...}`                                             | Uploads one photo to Drive                                                                        |
+| `POST` | `{"rows":[ {...}, ... ]}`                                              | Appends orders to the sheet                                                                       |
 
 POST requests use `Content-Type: text/plain` to avoid CORS preflight requests.
 
@@ -226,6 +230,7 @@ POST requests use `Content-Type: text/plain` to avoid CORS preflight requests.
 - Never commit your Web App URL or real spreadsheet ID to a public repository. Leave `SPREADSHEET_ID` empty (or use a placeholder) in the published copy of `kode.gs`.
 - Photos are stored privately in your Drive. They are shown in the page only through the script; do not move them out of the `BUKTI ORDER JOSSVIT` folder tree.
 - Orders contain personal data (names, phone numbers, addresses). Handle and store them according to the applicable privacy rules.
+- For instant search, the Data Order page keeps a copy of the selected columns in the browser (IndexedDB) on each device. Do not use it on shared or public computers, and clear the browser data when a device is retired. Selecting fewer columns keeps less personal data on the device.
 - For stronger protection, add a shared secret token that the page sends and `kode.gs` verifies, or restrict the Web App to your organization.
 
 ---
@@ -234,7 +239,8 @@ POST requests use `Content-Type: text/plain` to avoid CORS preflight requests.
 
 - The **Data Order** page is read-only (no edit or delete of saved rows).
 - There is no duplicate detection; do not send the same order twice.
-- Search and date filters scan the searchable columns on the server and take around 1–2 seconds with several thousand rows.
+- The first load of the Data Order page downloads the selected columns once (a few seconds for several thousand rows; longer for very large sheets or when all columns are selected). Later visits only fetch new rows.
+- Search runs on the local copy. New orders appear after **Sync**; changes or deletions made directly in the spreadsheet to existing rows appear after **Reload all**.
 - Existing rows with dates stored as text in a format other than `dd/MM/yyyy` or `yyyy-MM-dd` will not match the date filter.
 - Subject to Google Apps Script quotas (execution time, Drive storage, daily request limits).
 - Every device keeps its own copy of `index.html`. Make sure all users run the same version (shown at the bottom of the sidebar).
@@ -254,6 +260,9 @@ Run `authorize` once and re-deploy a new version so Drive permission is granted.
 
 **The "+ Photo" button or newer features are missing on some devices**
 That device is probably running an older copy of `index.html`. Compare the version number at the bottom of the sidebar and copy the latest file.
+
+**Search shows old or missing orders**
+Click **Sync** to fetch new orders, or **Reload all** if rows were edited or deleted directly in the spreadsheet.
 
 **Data page shows nothing or an old error**
 Click **Reload**. If `kode.gs` was changed, make sure the new version was deployed.

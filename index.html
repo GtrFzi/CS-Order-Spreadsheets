@@ -585,6 +585,52 @@
         align-items: center;
       }
 
+      /* ---------- Data Order: pemilih kolom & detail ---------- */
+      .colpick summary {
+        list-style: none;
+        cursor: pointer;
+        display: inline-block;
+        padding: 8px 14px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        font-weight: 500;
+        font-size: 13px;
+      }
+      .colpick summary::-webkit-details-marker {
+        display: none;
+      }
+      .colpick[open] summary {
+        border-color: var(--primary);
+      }
+      .colpick .panel {
+        margin-top: 10px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface2);
+        padding: 14px;
+      }
+      .colgrid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+        gap: 8px 14px;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: 150px 1fr;
+        gap: 5px 14px;
+        max-height: 72vh;
+        overflow: auto;
+        font-size: 13px;
+        min-width: min(520px, 80vw);
+      }
+      .kv .k {
+        color: var(--muted);
+      }
+      .kv .v {
+        word-break: break-word;
+      }
+
       /* ---------- Form input & pilihan mode ---------- */
       .seg {
         display: inline-flex;
@@ -781,7 +827,7 @@
             <span id="themeLabel">Mode gelap</span>
           </button>
           <div class="muted" style="font-size: 11.5px; text-align: center">
-            Versi 2026.11.04-d
+            Versi 2026.11.04-e
           </div>
         </div>
       </aside>
@@ -974,13 +1020,18 @@
               <div class="row">
                 <div class="grow">
                   <label for="q"
-                    >Cari (nama, No.HP, sumber iklan, wilayah, nama CS)</label
+                    >Cari (hasil langsung muncul saat mengetik)</label
                   >
                   <input
                     type="text"
                     id="q"
                     placeholder="mis. nama / 62812… / sumber iklan / kota / nama CS"
+                    autocomplete="off"
                   />
+                </div>
+                <div>
+                  <label for="scope">Cari di</label>
+                  <select id="scope" style="min-width: 190px"></select>
                 </div>
                 <div>
                   <label for="dFrom">Dari tanggal</label>
@@ -999,10 +1050,33 @@
                     <option value="200">200</option>
                   </select>
                 </div>
-                <button class="primary" id="btnSearch">Cari</button>
                 <button id="btnReset">Reset</button>
-                <button id="btnRefresh">Muat ulang</button>
               </div>
+
+              <details class="colpick" id="colpick" style="margin-top: 14px">
+                <summary>
+                  Kolom data yang dimuat
+                  <span id="colCount" class="muted"></span> · makin sedikit
+                  kolom, makin cepat dimuat
+                </summary>
+                <div class="panel">
+                  <div class="row" id="colPresets" style="margin-bottom: 12px">
+                    <button class="small" data-preset="min">Minimal</button>
+                    <button class="small" data-preset="ringkas">Ringkas</button>
+                    <button class="small" data-preset="lengkap">Lengkap</button>
+                  </div>
+                  <div class="colgrid" id="colGrid"></div>
+                  <div class="row" style="margin-top: 14px">
+                    <button class="primary small" id="btnApplyCols">
+                      Terapkan
+                    </button>
+                    <span class="muted" style="font-size: 12px"
+                      >Kolom Tanggal selalu dimuat. Kolom lain bisa dilihat
+                      lewat tombol Detail.</span
+                    >
+                  </div>
+                </div>
+              </details>
             </div>
 
             <div class="card">
@@ -1014,7 +1088,15 @@
                   <button id="btnPrev">‹ Sebelumnya</button>
                   <button id="btnNext">Berikutnya ›</button>
                 </div>
-                <div id="pageInfo" class="muted"></div>
+                <div class="row" style="align-items: center">
+                  <span id="pageInfo" class="muted"></span>
+                  <button id="btnRefresh" title="Ambil order baru saja">
+                    Sinkronkan
+                  </button>
+                  <button id="btnFull" title="Unduh ulang semua data">
+                    Muat ulang semua
+                  </button>
+                </div>
               </div>
               <div class="msg" id="msgData"></div>
             </div>
@@ -1158,7 +1240,7 @@
         },
         data: {
           title: "Data Order",
-          sub: "Lihat seluruh data di spreadsheet per halaman, terbaru di atas.",
+          sub: "Cari dan lihat seluruh data order dengan cepat; pencarian berjalan di perangkat Anda.",
         },
       };
 
@@ -1232,7 +1314,7 @@
         $("topTitle").textContent = PAGES[name].title;
         $("pageSub").textContent = PAGES[name].sub;
         closeMenu();
-        if (name === "data" && !dataLoadedOnce) loadData(1);
+        if (name === "data" && !dataLoadedOnce) loadData(false);
       }
       window.addEventListener("hashchange", () =>
         showPage(location.hash.replace("#", "")),
@@ -1704,74 +1786,82 @@
         }
       };
 
-      /* ===================== DATA: TAMPIL PER HALAMAN ===================== */
-      let dataLoadedOnce = false;
-      let curPage = 1,
-        totalPages = 1,
-        reqId = 0;
-
-      function currentFilters() {
-        return {
-          q: $("q").value.trim(),
-          from: $("dFrom").value,
-          to: $("dTo").value,
-          pageSize: $("pageSize").value,
-        };
-      }
-
-      async function loadData(page) {
-        const m = $("msgData");
-        if (!getUrl()) {
-          m.className = "msg err";
-          m.textContent = "Isi Web App URL di menu Integrasi dulu.";
-          return;
-        }
-        const my = ++reqId;
-        const f = currentFilters();
-        setBusy(true);
-        m.className = "msg muted";
-        m.textContent = "Memuat data...";
+      /* ===================== DATA ORDER: INDEKS LOKAL (PENCARIAN CEPAT) ===================== */
+      /*
+  Cara kerja: kolom yang dipilih diunduh SEKALI dari spreadsheet lalu disimpan di perangkat (IndexedDB).
+  Pencarian, filter tanggal, dan pindah halaman berjalan sepenuhnya di perangkat (milidetik),
+  tanpa menunggu server. Pembukaan berikutnya hanya mengambil order BARU.
+*/
+      const PRESETS = {
+        min: ["TANGGAL", "NAMA", "NO.HP"],
+        ringkas: [
+          "TANGGAL",
+          "SUMBER IKLAN",
+          "NAMA",
+          "NO.HP",
+          "KOTA",
+          "NAMA PRODUK",
+          "TOTAL PEMBAYARAN",
+          "METODE PEMBAYARAN",
+          "NAMA CS/CRM",
+          "BUKTI",
+        ],
+        lengkap: HEADERS.slice(),
+      };
+      let selCols = (function () {
         try {
-          const j = await apiGet({
-            action: "list",
-            page: page,
-            pageSize: f.pageSize,
-            q: f.q,
-            from: f.from,
-            to: f.to,
+          const a = JSON.parse(localStorage.getItem("dataCols") || "null");
+          if (Array.isArray(a)) {
+            const ok = a.filter((c) => HEADERS.includes(c));
+            if (!ok.includes("TANGGAL")) ok.unshift("TANGGAL");
+            if (ok.length) return HEADERS.filter((h) => ok.includes(h));
+          }
+        } catch (e) {}
+        return PRESETS.ringkas.slice();
+      })();
+
+      let DC = null; // {url, cols:{NAMA:[...]}, last, savedAt}  — array ke-i = baris sheet i+2
+      let dataLoadedOnce = false,
+        syncing = false;
+      let matches = [],
+        hayKey = "",
+        hayArr = [],
+        dateKey = [],
+        lastMs = 0,
+        dPage = 1;
+      const CHUNK_ROWS = 2000;
+
+      /* ---- IndexedDB kecil (cache di perangkat) ---- */
+      function idbOpen() {
+        return new Promise((res, rej) => {
+          const r = indexedDB.open("csorder", 1);
+          r.onupgradeneeded = () => r.result.createObjectStore("kv");
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => rej(r.error);
+        });
+      }
+      async function idbGet(k) {
+        try {
+          const db = await idbOpen();
+          return await new Promise((res, rej) => {
+            const q = db.transaction("kv").objectStore("kv").get(k);
+            q.onsuccess = () => res(q.result);
+            q.onerror = () => rej(q.error);
           });
-          if (my !== reqId) return;
-          if (!j.ok) throw new Error(j.error || "Gagal memuat data");
-          dataLoadedOnce = true;
-          curPage = j.page;
-          totalPages = j.pages;
-          renderData(j);
-          m.textContent = "";
         } catch (e) {
-          if (my !== reqId) return;
-          m.className = "msg err";
-          m.textContent =
-            "✘ " +
-            e.message +
-            " — jika baru mengubah kode.gs, pastikan sudah deploy versi baru.";
-        } finally {
-          if (my === reqId) setBusy(false);
+          return null;
         }
       }
-
-      function setBusy(b) {
-        [
-          "btnSearch",
-          "btnReset",
-          "btnRefresh",
-          "btnFirst",
-          "btnPrev",
-          "btnNext",
-        ].forEach((id) => ($(id).disabled = b));
-        if (!b) {
-          $("btnFirst").disabled = $("btnPrev").disabled = curPage <= 1;
-          $("btnNext").disabled = curPage >= totalPages;
-        }
+      async function idbSet(k, v) {
+        try {
+          const db = await idbOpen();
+          await new Promise((res, rej) => {
+            const t = db.transaction("kv", "readwrite");
+            t.objectStore("kv").put(v, k);
+            t.oncomplete = res;
+            t.onerror = () => rej(t.error);
+          });
+        } catch (e) {}
       }
 
       function driveId(u) {
@@ -1781,73 +1871,443 @@
         return m ? m[1] : "";
       }
 
-      function renderData(j) {
-        const startNo = (j.page - 1) * j.pageSize;
-        $("dataInfo").innerHTML =
-          `<span class="chip">${j.filtered ? "Hasil filter" : "Total data"}: <b>${fmt(j.total)}</b> baris</span>` +
-          (j.rows.length
-            ? `<span class="chip">Menampilkan <b>${fmt(startNo + 1)}–${fmt(startNo + j.rows.length)}</b> (terbaru di atas)</span>`
-            : "");
-        $("pageInfo").textContent = `Halaman ${j.page} dari ${j.pages}`;
+      /* ---- Unduh kolom tertentu untuk rentang baris (potongan 2.000 baris, 3 permintaan paralel) ---- */
+      async function fetchRange(cols, s, e, onProg) {
+        const out = {};
+        cols.forEach((c) => (out[c] = []));
+        if (e < s) return out;
+        const chunks = [];
+        for (let r = s; r <= e; r += CHUNK_ROWS)
+          chunks.push([r, Math.min(e, r + CHUNK_ROWS - 1)]);
+        const results = new Array(chunks.length);
+        let next = 0,
+          done = 0;
+        async function worker() {
+          while (true) {
+            const k = next++;
+            if (k >= chunks.length) return;
+            const a = chunks[k][0],
+              b = chunks[k][1];
+            const j = await apiGet({
+              action: "dump",
+              cols: cols.join("|"),
+              start: a,
+              limit: b - a + 1,
+            });
+            if (!j.ok) throw new Error(j.error || "Gagal mengambil data");
+            results[k] = j.data;
+            done += b - a + 1;
+            if (onProg) onProg(done, e - s + 1);
+          }
+        }
+        await Promise.all([worker(), worker(), worker()]);
+        results.forEach((d) =>
+          cols.forEach((c) => {
+            out[c] = out[c].concat(d[c] || []);
+          }),
+        );
+        return out;
+      }
 
-        if (!j.rows.length) {
-          $("dataTbl").innerHTML =
-            '<tbody><tr><td style="padding:22px;color:var(--muted)">Tidak ada data.</td></tr></tbody>';
+      /* ---- Sinkronisasi: ambil hanya order baru + kolom yang belum ada ---- */
+      async function syncData(wanted, onProg) {
+        const url = getUrl();
+        let st = DC && DC.url === url ? DC : null;
+        if (!st) st = { url: url, cols: {}, last: 1, savedAt: 0 };
+
+        // buang kolom yang tidak diminta agar cache tetap ringan
+        const kept = {};
+        wanted.forEach((c) => {
+          if (st.cols[c]) kept[c] = st.cols[c];
+        });
+        st = { url: url, cols: kept, last: st.last, savedAt: st.savedAt };
+        let have = Object.keys(st.cols);
+
+        // cek ke server: baris terakhir + pastikan data lokal masih sejajar dengan sheet
+        const probeCols = have.length ? have : [wanted[0]];
+        const startProbe = have.length && st.last >= 2 ? st.last : 2;
+        const pr = await apiGet({
+          action: "dump",
+          cols: probeCols.join("|"),
+          start: startProbe,
+          limit: 1,
+        });
+        if (!pr.ok) throw new Error(pr.error || "Gagal menghubungi server");
+        const lastServer = pr.last;
+
+        if (have.length && st.last >= 2) {
+          const bad =
+            lastServer < st.last ||
+            probeCols.some(
+              (c) =>
+                String((pr.data[c] || [])[0]) !==
+                String(st.cols[c][st.last - 2]),
+            );
+          if (bad) {
+            st = { url: url, cols: {}, last: 1, savedAt: 0 };
+            have = [];
+          } // baris bergeser/terhapus -> unduh ulang
+        }
+
+        if (have.length && lastServer > st.last) {
+          const add = await fetchRange(have, st.last + 1, lastServer, onProg);
+          have.forEach((c) => {
+            st.cols[c] = st.cols[c].concat(add[c]);
+          });
+        }
+        const missing = wanted.filter((c) => !st.cols[c]);
+        if (missing.length) {
+          const full = await fetchRange(missing, 2, lastServer, onProg);
+          missing.forEach((c) => {
+            st.cols[c] = full[c];
+          });
+        }
+        st.last = Math.max(lastServer, 1);
+        st.savedAt = Date.now();
+
+        const n = st.last - 1;
+        if (wanted.some((c) => st.cols[c].length !== n))
+          throw new Error(
+            'Data lokal tidak konsisten. Klik "Muat ulang semua".',
+          );
+        DC = st;
+        await idbSet("cache", st);
+      }
+
+      /* ---- Pencarian lokal ---- */
+      function buildDateKeys() {
+        const t = (DC && DC.cols["TANGGAL"]) || [];
+        dateKey = t.map((v) => {
+          const s = String(v || "");
+          let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+          if (m)
+            return (
+              m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0")
+            );
+          m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+          return m ? m[0] : "";
+        });
+      }
+
+      function scopeCols() {
+        const v = $("scope").value || "@np";
+        const loaded = selCols.filter((c) => DC && DC.cols[c]);
+        if (v === "@all") return loaded;
+        if (v === "@np") {
+          const a = ["NAMA", "NO.HP"].filter((c) => loaded.includes(c));
+          return a.length ? a : loaded;
+        }
+        return loaded.includes(v) ? [v] : loaded;
+      }
+
+      function rebuildScope() {
+        const sel = $("scope"),
+          prev = sel.value || "@np";
+        const loaded = HEADERS.filter(
+          (h) => selCols.includes(h) && DC && DC.cols[h],
+        );
+        sel.innerHTML =
+          '<option value="@np">Nama + No. HP</option><option value="@all">Semua kolom yang dimuat</option>' +
+          loaded
+            .map((c) => `<option value="${esc(c)}">${esc(c)}</option>`)
+            .join("");
+        sel.value =
+          prev === "@np" || prev === "@all" || loaded.includes(prev)
+            ? prev
+            : "@np";
+      }
+
+      function applyFilters() {
+        const t0 = performance.now();
+        if (!DC) {
+          matches = [];
+          lastMs = 0;
           return;
         }
+        const n = DC.last - 1;
+        const q = $("q").value.trim().toLowerCase(),
+          from = $("dFrom").value,
+          to = $("dTo").value;
+
+        let tests = [];
+        if (q) {
+          const cols = scopeCols(),
+            key = cols.join("|");
+          if (key !== hayKey) {
+            // susun teks pencarian sekali per pilihan kolom
+            hayKey = key;
+            hayArr = new Array(n);
+            for (let i = 0; i < n; i++) {
+              let t = "";
+              for (let k = 0; k < cols.length; k++) {
+                const v = DC.cols[cols[k]][i];
+                t += " " + (v === null || v === undefined ? "" : v);
+              }
+              hayArr[i] = t.toLowerCase();
+            }
+          }
+          tests = q
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((tok) => {
+              if (/^\+?[\d-]{3,}$/.test(tok)) {
+                // nomor: 0812… / 62812… / +62812… dianggap sama
+                const d = tok.replace(/\D/g, ""),
+                  alt = d.replace(/^(62|0)/, "");
+                return (h) =>
+                  h.includes(d) || (alt.length >= 3 && h.includes(alt));
+              }
+              return (h) => h.includes(tok);
+            });
+        }
+
+        const out = [];
+        for (let i = n - 1; i >= 0; i--) {
+          // terbaru (baris paling bawah) dulu
+          if (from || to) {
+            const k = dateKey[i];
+            if (!k) continue;
+            if (from && k < from) continue;
+            if (to && k > to) continue;
+          }
+          if (tests.length) {
+            const h = hayArr[i];
+            let ok = true;
+            for (let f = 0; f < tests.length; f++) {
+              if (!tests[f](h)) {
+                ok = false;
+                break;
+              }
+            }
+            if (!ok) continue;
+          }
+          out.push(i);
+        }
+        matches = out;
+        lastMs = performance.now() - t0;
+      }
+
+      /* ---- Tampilan tabel ---- */
+      function renderData() {
+        const ps = Number($("pageSize").value) || 50;
+        const total = matches.length;
+        const pages = Math.max(1, Math.ceil(total / ps));
+        if (dPage > pages) dPage = pages;
+        if (dPage < 1) dPage = 1;
+        const startIdx = (dPage - 1) * ps;
+        const slice = matches.slice(startIdx, startIdx + ps);
+        const filtered = !!(
+          $("q").value.trim() ||
+          $("dFrom").value ||
+          $("dTo").value
+        );
+
+        if (!DC) {
+          $("dataInfo").innerHTML = "";
+          $("dataTbl").innerHTML =
+            '<tbody><tr><td style="padding:22px;color:var(--muted)">Data belum dimuat.</td></tr></tbody>';
+          $("pageInfo").textContent = "";
+          updatePager(1, 1);
+          return;
+        }
+
+        const age = DC.savedAt
+          ? new Date(DC.savedAt).toLocaleTimeString("id-ID", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "-";
+        $("dataInfo").innerHTML =
+          `<span class="chip">${filtered ? "Hasil" : "Total data"}: <b>${fmt(total)}</b> baris</span>` +
+          (slice.length
+            ? `<span class="chip">Menampilkan <b>${fmt(startIdx + 1)}–${fmt(startIdx + slice.length)}</b> (terbaru di atas)</span>`
+            : "") +
+          `<span class="chip ok">⚡ <b>${lastMs < 1 ? "<1" : Math.round(lastMs)}</b> ms</span>` +
+          `<span class="chip">Disinkronkan: <b>${age}</b> · kolom: <b>${selCols.length}</b></span>`;
+        $("pageInfo").textContent = `Halaman ${dPage} dari ${pages}`;
+
+        if (!slice.length) {
+          $("dataTbl").innerHTML =
+            '<tbody><tr><td style="padding:22px;color:var(--muted)">Tidak ada data.</td></tr></tbody>';
+          updatePager(dPage, pages);
+          return;
+        }
+        const cols = HEADERS.filter((h) => selCols.includes(h) && DC.cols[h]);
         let h =
           "<thead><tr><th>Baris</th>" +
-          j.headers.map((c) => `<th>${esc(c)}</th>`).join("") +
-          "</tr></thead><tbody>";
-        j.rows.forEach((r) => {
+          cols.map((c) => `<th>${esc(c)}</th>`).join("") +
+          "<th></th></tr></thead><tbody>";
+        slice.forEach((i) => {
+          const nm = DC.cols["NAMA"] ? DC.cols["NAMA"][i] : "";
           h +=
-            `<tr><td>${r.row}</td>` +
-            r.v
-              .map((val, ci) => {
-                const col = j.headers[ci];
-                if (col === "BUKTI") {
+            `<tr><td>${i + 2}</td>` +
+            cols
+              .map((c) => {
+                const val = DC.cols[c][i];
+                if (c === "BUKTI") {
                   const id = driveId(val);
                   return id
-                    ? `<td><button class="small lihat" data-id="${esc(id)}" data-t="${esc(r.v[2] || "")}">Lihat</button></td>`
+                    ? `<td><button class="small lihat" data-id="${esc(id)}" data-t="${esc(nm || "")}">Lihat</button></td>`
                     : '<td class="muted">—</td>';
                 }
-                if (NUM_COLS.includes(col) && val !== "" && !isNaN(val))
+                if (NUM_COLS.includes(c) && val !== "" && !isNaN(val))
                   return `<td class="num">${esc(val)}</td>`;
                 const long =
-                  col === "ALAMAT" || col === "KET CUST" ? ' class="long"' : "";
+                  c === "ALAMAT" || c === "KET CUST" ? ' class="long"' : "";
                 return `<td${long} title="${esc(val)}">${esc(val)}</td>`;
               })
               .join("") +
-            "</tr>";
+            `<td><button class="small detail" data-row="${i + 2}" data-t="${esc(nm || "")}">Detail</button></td></tr>`;
         });
         $("dataTbl").innerHTML = h + "</tbody>";
+        updatePager(dPage, pages);
       }
 
-      $("btnSearch").onclick = () => loadData(1);
-      $("btnRefresh").onclick = () => loadData(curPage);
-      $("btnFirst").onclick = () => loadData(1);
-      $("btnPrev").onclick = () => loadData(Math.max(1, curPage - 1));
-      $("btnNext").onclick = () => loadData(curPage + 1);
+      function updatePager(page, pages) {
+        $("btnFirst").disabled = $("btnPrev").disabled = page <= 1;
+        $("btnNext").disabled = page >= pages;
+      }
+
+      function setDataBusy(b) {
+        ["btnRefresh", "btnFull", "btnApplyCols"].forEach(
+          (id) => ($(id).disabled = b),
+        );
+      }
+
+      function onDataReady() {
+        buildDateKeys();
+        hayKey = "";
+        rebuildScope();
+        renderColPicker();
+        applyFilters();
+        renderData();
+      }
+
+      /* ---- Muat data: tampil dari cache lokal dulu, lalu sinkronkan order baru di latar ---- */
+      async function loadData(force) {
+        const m = $("msgData");
+        if (!getUrl()) {
+          m.className = "msg err";
+          m.textContent = "Isi Web App URL di menu Integrasi dulu.";
+          return;
+        }
+        if (syncing) return;
+        syncing = true;
+        setDataBusy(true);
+        try {
+          if (force) {
+            DC = null;
+          } else if (!DC || DC.url !== getUrl()) {
+            const st = await idbGet("cache");
+            DC = st && st.url === getUrl() ? st : null;
+          }
+          if (DC && selCols.every((c) => DC.cols[c])) onDataReady(); // langsung tampil dari perangkat
+          m.className = "msg muted";
+          m.textContent = DC
+            ? "Menyinkronkan order terbaru..."
+            : "Mengunduh data untuk pertama kali...";
+          await syncData(selCols, (d, t) => {
+            m.textContent =
+              "Mengunduh data… " + fmt(d) + " / " + fmt(t) + " baris";
+          });
+          dataLoadedOnce = true;
+          onDataReady();
+          m.textContent = "";
+        } catch (e) {
+          m.className = "msg err";
+          m.textContent =
+            "✘ " +
+            e.message +
+            " — jika baru mengubah kode.gs, pastikan sudah deploy versi baru.";
+        } finally {
+          syncing = false;
+          setDataBusy(false);
+        }
+      }
+
+      /* ---- Pemilih kolom ---- */
+      function renderColPicker() {
+        $("colGrid").innerHTML = HEADERS.map(
+          (h) =>
+            `<label class="chk"><input type="checkbox" data-c="${esc(h)}"${selCols.includes(h) ? " checked" : ""}${h === "TANGGAL" ? " disabled" : ""}> ${esc(h)}</label>`,
+        ).join("");
+        $("colCount").textContent =
+          "(" + selCols.length + " dari " + HEADERS.length + ")";
+      }
+      $("colPresets").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-preset]");
+        if (!b) return;
+        const set = PRESETS[b.dataset.preset];
+        $("colGrid")
+          .querySelectorAll("input[data-c]")
+          .forEach((cb) => {
+            cb.checked =
+              set.includes(cb.dataset.c) || cb.dataset.c === "TANGGAL";
+          });
+      });
+      $("btnApplyCols").onclick = () => {
+        const chosen = [...$("colGrid").querySelectorAll("input[data-c]")]
+          .filter((cb) => cb.checked || cb.dataset.c === "TANGGAL")
+          .map((cb) => cb.dataset.c);
+        selCols = HEADERS.filter((h) => chosen.includes(h));
+        try {
+          localStorage.setItem("dataCols", JSON.stringify(selCols));
+        } catch (e) {}
+        $("colpick").open = false;
+        renderColPicker();
+        loadData(false);
+      };
+
+      /* ---- Kontrol pencarian ---- */
+      let qTimer = null;
+      function refilter() {
+        dPage = 1;
+        applyFilters();
+        renderData();
+      }
+      $("q").addEventListener("input", () => {
+        clearTimeout(qTimer);
+        qTimer = setTimeout(refilter, 80);
+      });
+      ["dFrom", "dTo", "scope", "pageSize"].forEach((id) =>
+        $(id).addEventListener("change", refilter),
+      );
       $("btnReset").onclick = () => {
         $("q").value = "";
         $("dFrom").value = "";
         $("dTo").value = "";
-        loadData(1);
+        $("scope").value = "@np";
+        refilter();
       };
-      $("q").addEventListener("keydown", (e) => {
-        if (e.key === "Enter") loadData(1);
-      });
-      $("pageSize").addEventListener("change", () => loadData(1));
+      $("btnFirst").onclick = () => {
+        dPage = 1;
+        renderData();
+      };
+      $("btnPrev").onclick = () => {
+        dPage = Math.max(1, dPage - 1);
+        renderData();
+      };
+      $("btnNext").onclick = () => {
+        dPage = dPage + 1;
+        renderData();
+      };
+      $("btnRefresh").onclick = () => loadData(false);
+      $("btnFull").onclick = () => {
+        if (
+          confirm(
+            "Unduh ulang semua data dari spreadsheet? Ini hanya perlu jika ada data lama yang diubah langsung di spreadsheet.",
+          )
+        )
+          loadData(true);
+      };
 
-      /* ===================== MODAL FOTO BUKTI ===================== */
+      /* ===================== MODAL: FOTO BUKTI & DETAIL ORDER ===================== */
       let photoReq = 0;
-      $("dataTbl").addEventListener("click", async (e) => {
-        const b = e.target.closest(".lihat");
-        if (!b) return;
-        const id = b.dataset.id,
-          my = ++photoReq;
+
+      async function openPhoto(id, title) {
+        const my = ++photoReq;
         $("modalTitle").textContent =
-          "Bukti transfer" + (b.dataset.t ? " — " + b.dataset.t : "");
+          "Bukti transfer" + (title ? " — " + title : "");
         $("modalBody").className = "muted";
         $("modalBody").textContent = "Memuat foto...";
         $("modal").classList.remove("hidden");
@@ -1863,7 +2323,61 @@
           $("modalBody").className = "err";
           $("modalBody").textContent = "✘ " + err.message;
         }
+      }
+
+      async function openDetail(row, title) {
+        const my = ++photoReq;
+        $("modalTitle").textContent =
+          "Detail order" + (title ? " — " + title : "");
+        $("modalBody").className = "muted";
+        $("modalBody").textContent = "Memuat detail...";
+        $("modal").classList.remove("hidden");
+        try {
+          const j = await apiGet({ action: "row", row: row });
+          if (my !== photoReq) return;
+          if (!j.ok) throw new Error(j.error || "Gagal memuat detail");
+          $("modalBody").className = "";
+          $("modalBody").innerHTML =
+            '<div class="kv">' +
+            j.headers
+              .map((h, k) => {
+                const v = j.values[k];
+                let cell;
+                if (h === "BUKTI") {
+                  const id = driveId(v);
+                  cell = id
+                    ? `<button class="small lihat" data-id="${esc(id)}" data-t="${esc(title || "")}">Lihat bukti</button>`
+                    : '<span class="muted">—</span>';
+                } else
+                  cell =
+                    v === "" || v === null
+                      ? '<span class="muted">—</span>'
+                      : esc(v);
+                return `<div class="k">${esc(h)}</div><div class="v">${cell}</div>`;
+              })
+              .join("") +
+            "</div>";
+        } catch (err) {
+          if (my !== photoReq) return;
+          $("modalBody").className = "err";
+          $("modalBody").textContent = "✘ " + err.message;
+        }
+      }
+
+      $("dataTbl").addEventListener("click", (e) => {
+        const b = e.target.closest(".lihat");
+        if (b) {
+          openPhoto(b.dataset.id, b.dataset.t);
+          return;
+        }
+        const d = e.target.closest(".detail");
+        if (d) openDetail(Number(d.dataset.row), d.dataset.t);
       });
+      $("modalBody").addEventListener("click", (e) => {
+        const b = e.target.closest(".lihat");
+        if (b) openPhoto(b.dataset.id, b.dataset.t);
+      });
+
       function closeModal() {
         photoReq++;
         $("modal").classList.add("hidden");
