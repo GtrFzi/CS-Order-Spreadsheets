@@ -24,7 +24,7 @@
  *  - POST {rows:[...]}                           -> tambah order
  */
 
-const SPREADSHEET_ID = "1gHWZC7SvrAjoITGqG0maC8TwPSsbmTXikrWOV3TUMnE"; // kosongkan jika script terikat (bound) ke spreadsheet
+const SPREADSHEET_ID = ""; // kosongkan jika script terikat (bound) ke spreadsheet
 const SHEET_NAME = "DATA ORDER"; // nama sheet tujuan (dibuat otomatis jika belum ada)
 const TIMEZONE = "Asia/Jakarta";
 
