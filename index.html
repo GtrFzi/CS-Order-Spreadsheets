@@ -305,6 +305,7 @@
         margin-bottom: 5px;
       }
       input[type="text"],
+      input[type="password"],
       input[type="date"],
       select,
       textarea {
@@ -585,6 +586,110 @@
         align-items: center;
       }
 
+      /* ---------- Login & akun ---------- */
+      .login-wrap {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        background: var(--bg);
+      }
+      .login-card {
+        width: min(410px, 100%);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 26px;
+        box-shadow: var(--shadow);
+      }
+      .login-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+      .login-brand b {
+        display: block;
+        font-size: 18px;
+        line-height: 1.2;
+      }
+      .login-brand span {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .userbox {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: var(--primary-soft);
+        color: var(--primary);
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        flex: none;
+      }
+      .userbox b {
+        display: block;
+        font-size: 13px;
+        line-height: 1.25;
+        max-width: 150px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .userbox span {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .profile {
+        display: grid;
+        grid-template-columns: 150px 1fr;
+        gap: 6px 14px;
+        font-size: 14px;
+      }
+      .profile .k {
+        color: var(--muted);
+      }
+
+      /* ---------- Antrean kirim ---------- */
+      .sendlog {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 12px 0;
+      }
+      .sendlog .item {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 13px;
+      }
+      .sendlog .item.run {
+        border-color: color-mix(in srgb, var(--primary) 45%, var(--line));
+      }
+      .sendlog .item.wait {
+        color: var(--muted);
+      }
+      .sendlog .item.ok {
+        color: var(--ok);
+        border-color: color-mix(in srgb, var(--ok) 40%, var(--line));
+      }
+      .sendlog .item.err {
+        color: var(--err);
+        border-color: color-mix(in srgb, var(--err) 40%, var(--line));
+      }
+      .ping-btn {
+        padding: 2px 8px;
+        font-size: 13px;
+        line-height: 1.3;
+      }
+
       /* ---------- Data Order: pemilih kolom & detail ---------- */
       .colpick summary {
         list-style: none;
@@ -762,7 +867,64 @@
     </style>
   </head>
   <body>
-    <div class="app">
+    <!-- ===================== LAYAR LOGIN ===================== -->
+    <div id="loginView" class="login-wrap">
+      <div class="login-card">
+        <div class="login-brand">
+          <div class="logo" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="5" y="4" width="14" height="17" rx="2.5" />
+              <path d="M9.5 3.5h5v3h-5z" />
+              <path d="M9 14.2l2.1 2.1L15.2 12" />
+            </svg>
+          </div>
+          <div><b>CS Order</b><span>Masuk untuk melanjutkan</span></div>
+        </div>
+        <label for="loginUser">Username</label>
+        <input
+          type="text"
+          id="loginUser"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+        />
+        <label for="loginPass" style="margin-top: 12px">Sandi</label>
+        <input type="password" id="loginPass" autocomplete="current-password" />
+        <details id="loginSrv" class="colpick" style="margin-top: 14px">
+          <summary>Pengaturan server</summary>
+          <div class="panel">
+            <label for="loginUrl">Web App URL</label>
+            <input
+              type="text"
+              id="loginUrl"
+              placeholder="https://script.google.com/macros/s/XXXXXXXX/exec"
+              autocomplete="off"
+            />
+          </div>
+        </details>
+        <button
+          class="primary"
+          id="btnLogin"
+          style="width: 100%; margin-top: 16px"
+        >
+          Masuk
+        </button>
+        <div class="msg" id="loginMsg"></div>
+        <div class="muted" style="font-size: 12px; margin-top: 14px">
+          Lupa sandi? Hubungi admin utama.
+        </div>
+      </div>
+    </div>
+
+    <div class="app hidden" id="appView">
       <!-- ===================== SIDEBAR ===================== -->
       <aside class="sidebar" id="sidebar">
         <div class="brand">
@@ -807,12 +969,31 @@
             </svg>
             Data Order
           </a>
+          <a href="#akun" data-page="akun">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" />
+            </svg>
+            Akun saya
+          </a>
         </nav>
 
         <div class="side-foot">
+          <div class="userbox">
+            <div class="avatar" id="uAvatar">?</div>
+            <div><b id="uName"></b><span id="uRole"></span></div>
+          </div>
+          <button id="btnLogout">Keluar</button>
           <div class="conn">
             <span class="dot" id="connDot"></span
-            ><span id="connText">Belum terhubung</span>
+            ><span id="connText" style="flex: 1">Belum terhubung</span
+            ><button
+              class="ping-btn"
+              id="btnPing"
+              title="Periksa koneksi &amp; hangatkan server"
+            >
+              ↻
+            </button>
           </div>
           <button class="theme-btn" id="btnTheme" title="Ganti tema">
             <svg class="ico" id="icoSun" viewBox="0 0 24 24">
@@ -827,7 +1008,7 @@
             <span id="themeLabel">Mode gelap</span>
           </button>
           <div class="muted" style="font-size: 11.5px; text-align: center">
-            Versi 2026.11.04-e
+            Versi 2026.11.25-a
           </div>
         </div>
       </aside>
@@ -865,6 +1046,87 @@
             <p id="pageSub"></p>
           </div>
 
+          <!-- ===== HALAMAN: AKUN SAYA ===== -->
+          <section id="pageAkun" class="hidden">
+            <div
+              class="callout hidden"
+              id="mustBanner"
+              style="margin: 0 0 16px"
+            >
+              🔑 Anda masih memakai sandi sementara. Ganti sandi sekarang untuk
+              bisa memakai fitur lain.
+            </div>
+            <div class="card">
+              <h2>Profil</h2>
+              <div class="profile" style="margin-top: 12px">
+                <div class="k">Nama</div>
+                <div id="acNama"></div>
+                <div class="k">Username</div>
+                <div id="acUser"></div>
+                <div class="k">Peran</div>
+                <div id="acRole"></div>
+                <div class="k">Divisi</div>
+                <div id="acDiv"></div>
+                <div class="k">Sesi berlaku sampai</div>
+                <div id="acExp"></div>
+              </div>
+              <p class="hint" style="margin: 14px 0 0">
+                Nama dan divisi ini otomatis tercatat di setiap order yang Anda
+                input.
+              </p>
+            </div>
+            <div class="card">
+              <h2>Ganti sandi</h2>
+              <p class="desc">
+                Minimal 8 karakter dan berbeda dari sandi lama. Setelah diganti,
+                perangkat lain yang memakai akun ini otomatis keluar.
+              </p>
+              <div class="fgrid" style="max-width: 760px">
+                <div>
+                  <label for="pwOld">Sandi lama</label
+                  ><input
+                    type="password"
+                    id="pwOld"
+                    autocomplete="current-password"
+                  />
+                </div>
+                <div>
+                  <label for="pwNew">Sandi baru</label
+                  ><input
+                    type="password"
+                    id="pwNew"
+                    autocomplete="new-password"
+                  />
+                </div>
+                <div>
+                  <label for="pwNew2">Ulangi sandi baru</label
+                  ><input
+                    type="password"
+                    id="pwNew2"
+                    autocomplete="new-password"
+                  />
+                </div>
+              </div>
+              <label class="chk" style="margin-top: 12px"
+                ><input type="checkbox" id="pwShow" /> Tampilkan sandi</label
+              >
+              <div class="row" style="margin-top: 12px">
+                <button class="primary" id="btnChangePw">
+                  Simpan sandi baru
+                </button>
+              </div>
+              <div class="msg" id="msgPw"></div>
+            </div>
+            <div class="card">
+              <h2>Keluar</h2>
+              <p class="desc">
+                Keluar juga menghapus data order yang tersimpan di perangkat
+                ini.
+              </p>
+              <button id="btnLogout2">Keluar dari akun</button>
+            </div>
+          </section>
+
           <!-- ===== HALAMAN: INTEGRASI ===== -->
           <section id="pageIntegrasi" class="hidden">
             <div class="card">
@@ -888,10 +1150,9 @@
                 </button>
               </div>
               <div class="msg" id="msgConn"></div>
-              <div class="callout">
-                🔒 Siapa pun yang tahu URL ini bisa membaca data dan foto di
-                spreadsheet. Anggap seperti password dan jangan dibagikan
-                sembarangan.
+              <div class="callout" id="integrasiWarn">
+                🔒 Data dan foto dilindungi login. Tetap jangan bagikan URL ini
+                sembarangan, supaya orang luar tidak bisa mencoba menebak sandi.
               </div>
             </div>
 
@@ -1011,6 +1272,7 @@
               </div>
             </div>
             <div class="msg" id="msgSend"></div>
+            <div class="sendlog" id="sendLog"></div>
             <input type="file" id="fileInp" accept="image/*" class="hidden" />
           </section>
 
@@ -1090,10 +1352,18 @@
                 </div>
                 <div class="row" style="align-items: center">
                   <span id="pageInfo" class="muted"></span>
-                  <button id="btnRefresh" title="Ambil order baru saja">
+                  <button
+                    class="primary"
+                    id="btnRefresh"
+                    title="Ambil order baru saja (cepat)"
+                  >
                     Sinkronkan
                   </button>
-                  <button id="btnFull" title="Unduh ulang semua data">
+                  <button
+                    class="small"
+                    id="btnFull"
+                    title="Hanya perlu jika data lama diubah langsung di spreadsheet"
+                  >
                     Muat ulang semua
                   </button>
                 </div>
@@ -1230,6 +1500,7 @@
       const PHOTO_QUALITY = 0.75;
 
       const PAGES = {
+        akun: { title: "Akun saya", sub: "Profil, ganti sandi, dan keluar." },
         integrasi: {
           title: "Integrasi",
           sub: "Hubungkan halaman ini dengan spreadsheet lewat Web App Apps Script.",
@@ -1262,31 +1533,47 @@
       function fmt(n) {
         return Number(n).toLocaleString("id-ID");
       }
-      function apiGet(params) {
+      // Login NONAKTIF secara bawaan. Ubah ke true (bersama AUTH_ENABLED di kode.gs) untuk mewajibkan login.
+      const LOGIN_ENABLED = false;
+      let AUTH = null; // {token, exp, user:{id, username, nama, role, divisi, mustChange}}
+
+      // Semua permintaan ke server: POST + token sesi (token tidak ikut di URL)
+      async function api(action, params) {
         const url = getUrl();
-        const qs = new URLSearchParams(params).toString();
-        return fetch(url + (url.includes("?") ? "&" : "?") + qs).then((r) =>
-          r.json(),
-        );
-      }
-      function apiPost(payload) {
-        const t = performance.now();
-        return fetch(getUrl(), {
+        if (!url) throw new Error("Web App URL belum diisi.");
+        const body = Object.assign({}, params || {}, {
+          action: action,
+          token: AUTH ? AUTH.token : "",
+        });
+        const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload),
-        })
-          .then((r) => r.json())
-          .then((j) => {
-            console.log(
-              "POST " +
-                (payload.action || "rows") +
-                ": " +
-                Math.round(performance.now() - t) +
-                " ms",
-            );
-            return j;
-          });
+          body: JSON.stringify(body),
+        });
+        const j = await res.json();
+        if (j && j.code === "AUTH" && AUTH) {
+          forceLogout(j.error);
+          throw new Error(j.error);
+        }
+        if (j && j.code === "MUST_CHANGE" && AUTH) {
+          AUTH.user.mustChange = true;
+          saveSession();
+          fillUserUi();
+          showPage("akun");
+        }
+        return j;
+      }
+      function apiGet(params) {
+        const p = Object.assign({}, params);
+        const a = p.action;
+        delete p.action;
+        return api(a, p);
+      }
+      function apiPost(payload) {
+        const p = Object.assign({}, payload);
+        const a = p.action || "rows";
+        delete p.action;
+        return api(a, p);
       }
 
       /* ===================== TEMA ===================== */
@@ -1310,8 +1597,10 @@
       /* ===================== NAVIGASI ===================== */
       function showPage(name) {
         if (!PAGES[name]) name = "input";
+        if (!LOGIN_ENABLED && name === "akun") name = "input";
+        if (AUTH && AUTH.user && AUTH.user.mustChange) name = "akun"; // wajib ganti sandi dulu
         currentPage = name;
-        ["integrasi", "input", "data"].forEach((p) => {
+        ["integrasi", "input", "data", "akun"].forEach((p) => {
           $("page" + p.charAt(0).toUpperCase() + p.slice(1)).classList.toggle(
             "hidden",
             p !== name,
@@ -1328,9 +1617,9 @@
         closeMenu();
         if (name === "data" && !dataLoadedOnce) loadData(false);
       }
-      window.addEventListener("hashchange", () =>
-        showPage(location.hash.replace("#", "")),
-      );
+      window.addEventListener("hashchange", () => {
+        if (AUTH || !LOGIN_ENABLED) showPage(location.hash.replace("#", ""));
+      });
 
       function openMenu() {
         $("sidebar").classList.add("open");
@@ -1366,15 +1655,28 @@
         if (!silent) {
           m.className = "msg muted";
           m.textContent = "Menghubungkan...";
-        }
+        } else setConn("", "Memeriksa...");
+        const t0 = performance.now();
         try {
-          const j = await apiGet({ action: "ping" });
+          const j = await apiGet({ action: silent ? "ping" : "status" });
+          const sec = secs(performance.now() - t0);
           if (j.ok) {
-            setConn("ok", "Terhubung");
+            lastWarm = Date.now();
+            setConn("ok", "Terhubung · " + sec + " dtk");
             if (!silent) {
+              const srv =
+                j.ms !== undefined ? "; di server " + secs(j.ms) + " dtk" : "";
               m.className = "msg ok";
               m.textContent =
-                "✔ " + j.message + " (baris terisi: " + j.lastRow + ")";
+                "✔ " +
+                j.message +
+                (j.lastRow !== undefined
+                  ? " (baris terisi: " + j.lastRow + ")"
+                  : "") +
+                " — balasan " +
+                sec +
+                " dtk" +
+                srv;
             }
           } else {
             setConn("err", "Gagal terhubung");
@@ -1464,6 +1766,7 @@
           o._dataUrl = ""; // foto terkompres (data URL), hanya di browser
           o._kb = 0;
           o._url = ""; // link Drive setelah berhasil diupload
+          forceIdentity(o);
           return o;
         });
       }
@@ -1471,7 +1774,11 @@
       /* ===================== INPUT: PRATINJAU ===================== */
       function render() {
         $("previewCard").classList.toggle("hidden", !orders.length);
-        if (!orders.length) return;
+        if (!orders.length) {
+          $("tbl").innerHTML = "";
+          $("stat").innerHTML = "";
+          return;
+        }
         const bad = orders.filter((o) => o._err.length).length;
         const tot = orders.reduce((s, o) => s + o["TOTAL PEMBAYARAN"], 0);
         const trf = orders.filter(needsProof);
@@ -1682,6 +1989,7 @@
         }
         const startLen = orders.length;
         orders = orders.concat(parsed);
+        if (startLen === 0) warmUp();
         $("input").value = "";
         const first = orders.findIndex(
           (o, i) => i >= startLen && needsProof(o),
@@ -1707,7 +2015,169 @@
       };
 
       /* ===================== INPUT: KIRIM ===================== */
-      $("btnSend").onclick = async () => {
+      /* ---- Antrean kirim: layar tidak menunggu; order dikirim di latar belakang ---- */
+      const sendJobs = [];
+      let sendRunning = false,
+        sendSeq = 0;
+      const sendEntries = []; // {id, kind:'wait'|'run'|'ok'|'err', text}
+
+      function secs(ms) {
+        return (ms / 1000).toFixed(1).replace(".", ",");
+      }
+
+      function renderSendLog() {
+        $("sendLog").innerHTML = sendEntries
+          .slice(-6)
+          .map((e) => `<div class="item ${e.kind}">${esc(e.text)}</div>`)
+          .join("");
+      }
+      function addSendEntry(kind, text) {
+        const e = { id: ++sendSeq, kind: kind, text: text };
+        sendEntries.push(e);
+        renderSendLog();
+        return e;
+      }
+      function setSendEntry(e, kind, text) {
+        e.kind = kind;
+        e.text = text;
+        renderSendLog();
+      }
+
+      // Jalankan fn untuk setiap item, paling banyak `size` sekaligus
+      async function runPool(items, size, fn) {
+        let i = 0,
+          firstErr = null;
+        await Promise.all(
+          Array.from({ length: Math.min(size, items.length) }, async () => {
+            while (true) {
+              const k = i++;
+              if (k >= items.length) return;
+              try {
+                await fn(items[k], k);
+              } catch (e) {
+                if (!firstErr) firstErr = e;
+              }
+            }
+          }),
+        );
+        if (firstErr) throw firstErr;
+      }
+
+      async function runSendJob(job) {
+        const n = job.orders.length,
+          t0 = performance.now(),
+          entry = job.entry;
+        setSendEntry(entry, "run", "Mengirim " + n + " order...");
+        let sent = 0,
+          serverMs = 0,
+          detail = "";
+        try {
+          // 1) foto bukti: beberapa sekaligus (paralel). Gagal -> belum ada baris yang ditulis.
+          const toUpload = job.orders.filter((o) => o._dataUrl && !o._url);
+          if (toUpload.length) {
+            let done = 0;
+            await runPool(toUpload, 3, async (o) => {
+              const j = await apiPost({
+                action: "upload",
+                tanggal: job.tgl,
+                nama: o["NAMA"],
+                hp: o["NO.HP"],
+                mime: "image/jpeg",
+                data: o._dataUrl.split(",")[1],
+              });
+              if (!j.ok)
+                throw new Error(
+                  'Upload bukti untuk "' +
+                    (o["NAMA"] || "tanpa nama") +
+                    '" gagal: ' +
+                    (j.error || "tidak diketahui"),
+                );
+              o._url = j.url;
+              serverMs += j.ms || 0;
+              done++;
+              setSendEntry(
+                entry,
+                "run",
+                "Mengunggah bukti " + done + " / " + toUpload.length + "...",
+              );
+            });
+          }
+          // 2) tulis baris ke spreadsheet
+          const rows = job.orders.map((o) => {
+            const r = {};
+            HEADERS.forEach((h) => (r[h] = o[h]));
+            r["TANGGAL"] = job.tgl;
+            r["BUKTI"] = o._url || "";
+            return r;
+          });
+          const CHUNK = 100;
+          for (let i = 0; i < rows.length; i += CHUNK) {
+            setSendEntry(
+              entry,
+              "run",
+              "Menulis " +
+                Math.min(i + CHUNK, rows.length) +
+                " / " +
+                rows.length +
+                " order ke spreadsheet...",
+            );
+            const j = await apiPost({ rows: rows.slice(i, i + CHUNK) });
+            if (!j.ok) throw new Error(j.error || "Gagal menyimpan");
+            sent += j.added;
+            serverMs += j.ms || 0;
+            if (j.t)
+              detail =
+                " (buka sheet " +
+                secs(j.t.open) +
+                ", tulis " +
+                secs(j.t.write) +
+                " dtk)";
+          }
+          setSendEntry(
+            entry,
+            "ok",
+            "✔ " +
+              n +
+              " order terkirim dalam " +
+              secs(performance.now() - t0) +
+              " dtk" +
+              (serverMs
+                ? " — proses di server " + secs(serverMs) + " dtk" + detail
+                : ""),
+          );
+          dataLoadedOnce = false;
+        } catch (e) {
+          const back = job.orders.slice(sent); // yang belum masuk dikembalikan ke daftar, tidak ada yang hilang
+          orders = back.concat(orders);
+          activeIdx = null;
+          render();
+          setSendEntry(
+            entry,
+            "err",
+            "✘ Gagal: " +
+              e.message +
+              (sent
+                ? " — " +
+                  sent +
+                  " order sudah masuk ke sheet, jangan dikirim ulang."
+                : "") +
+              " " +
+              back.length +
+              " order dikembalikan ke daftar; klik Kirim untuk mencoba lagi.",
+          );
+        }
+      }
+
+      async function processSendQueue() {
+        if (sendRunning) return;
+        sendRunning = true;
+        while (sendJobs.length) {
+          await runSendJob(sendJobs.shift());
+        }
+        sendRunning = false;
+      }
+
+      $("btnSend").onclick = () => {
         const m = $("msgSend");
         if (!getUrl()) {
           m.className = "msg err";
@@ -1730,73 +2200,27 @@
         )
           return;
 
-        const btn = $("btnSend");
-        btn.disabled = true;
-        const tgl = $("tgl").value;
-
-        try {
-          // 1) Upload foto dulu (satu per satu). Jika ada yang gagal, belum ada baris yang ditulis ke sheet.
-          const toUpload = orders.filter((o) => o._dataUrl && !o._url);
-          for (let k = 0; k < toUpload.length; k++) {
-            const o = toUpload[k];
-            m.className = "msg muted";
-            m.textContent = `Mengunggah bukti ${k + 1} / ${toUpload.length}...`;
-            const j = await apiPost({
-              action: "upload",
-              tanggal: tgl,
-              nama: o["NAMA"],
-              hp: o["NO.HP"],
-              mime: "image/jpeg",
-              data: o._dataUrl.split(",")[1],
-            });
-            if (!j.ok)
-              throw new Error(
-                `Upload bukti untuk "${o["NAMA"] || "tanpa nama"}" gagal: ${j.error || "tidak diketahui"}. Belum ada data yang ditulis ke sheet — klik Kirim lagi (foto yang sudah terunggah tidak diunggah ulang).`,
-              );
-            o._url = j.url;
-          }
-
-          // 2) Tulis baris ke spreadsheet
-          const rows = orders.map((o) => {
-            const r = {};
-            HEADERS.forEach((h) => (r[h] = o[h]));
-            r["TANGGAL"] = tgl;
-            r["BUKTI"] = o._url || "";
-            return r;
-          });
-          const CHUNK = 100;
-          let sent = 0;
-          try {
-            for (let i = 0; i < rows.length; i += CHUNK) {
-              m.className = "msg muted";
-              m.textContent = `Mengirim order ${Math.min(i + CHUNK, rows.length)} / ${rows.length}...`;
-              const j = await apiPost({ rows: rows.slice(i, i + CHUNK) });
-              if (!j.ok) throw new Error(j.error || "Gagal menyimpan");
-              sent += j.added;
-            }
-          } catch (e) {
-            throw new Error(
-              e.message +
-                (sent
-                  ? ` (sudah terkirim ${sent} order sebelum error — cek spreadsheet agar tidak dobel)`
-                  : ""),
-            );
-          }
-
-          $("input").value = "";
-          orders = [];
-          activeIdx = null;
-          render();
-          m.className = "msg ok";
-          m.textContent = `✔ Berhasil menambahkan ${sent} order ke spreadsheet.`;
-          dataLoadedOnce = false;
-        } catch (e) {
-          m.className = "msg err";
-          m.textContent = "✘ " + e.message;
-        } finally {
-          btn.disabled = false;
-        }
+        const waiting = sendRunning || sendJobs.length > 0;
+        const job = { orders: orders, tgl: $("tgl").value, entry: null };
+        job.entry = addSendEntry(
+          waiting ? "wait" : "run",
+          (waiting ? "Menunggu giliran: " : "Mengirim ") +
+            orders.length +
+            " order...",
+        );
+        orders = [];
+        activeIdx = null;
+        render();
+        m.textContent = ""; // layar langsung bebas untuk order berikutnya
+        sendJobs.push(job);
+        processSendQueue();
       };
+      window.addEventListener("beforeunload", (e) => {
+        if (sendRunning || sendJobs.length) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      });
 
       /* ===================== DATA ORDER: INDEKS LOKAL (PENCARIAN CEPAT) ===================== */
       /*
@@ -1841,7 +2265,11 @@
         dateKey = [],
         lastMs = 0,
         dPage = 1;
-      const CHUNK_ROWS = 2000;
+      const CHUNK_ROWS = 3000,
+        PARALLEL = 4;
+      let estLastRows = 0,
+        syncStat = null,
+        netStats = { req: 0, serverMs: 0 };
 
       /* ---- IndexedDB kecil (cache di perangkat) ---- */
       function idbOpen() {
@@ -1883,106 +2311,135 @@
         return m ? m[1] : "";
       }
 
-      /* ---- Unduh kolom tertentu untuk rentang baris (potongan 2.000 baris, 3 permintaan paralel) ---- */
-      async function fetchRange(cols, s, e, onProg) {
+      /* ---- Unduh kolom mulai baris s. Semua potongan diminta SEKALIGUS (paralel), jadi cukup ~1 putaran. ---- */
+      // estLast = perkiraan baris terakhir (0 = tidak tahu). Satu potongan "terbuka" di ujung menangkap
+      // order baru sekaligus memberi tahu baris terakhir yang sebenarnya.
+      async function fetchTail(cols, s, estLast, onProg) {
+        const chunks = [];
+        let covered = s - 1;
+        if (estLast >= s) {
+          for (let r = s; r <= estLast; r += CHUNK_ROWS)
+            chunks.push([r, Math.min(estLast, r + CHUNK_ROWS - 1)]);
+          covered = estLast;
+        }
+        chunks.push([covered + 1, covered + CHUNK_ROWS]);
+        const res = [];
+        let last = 0,
+          done = 0;
+        async function run(list) {
+          let next = 0;
+          async function worker() {
+            while (true) {
+              const k = next++;
+              if (k >= list.length) return;
+              const a = list[k][0],
+                b = list[k][1];
+              const j = await apiGet({
+                action: "dump",
+                cols: cols.join("|"),
+                start: a,
+                limit: b - a + 1,
+              });
+              if (!j.ok) throw new Error(j.error || "Gagal mengambil data");
+              netStats.req++;
+              netStats.serverMs += j.ms || 0;
+              res.push({ a: a, data: j.data });
+              last = Math.max(last, j.last);
+              done += (j.data[cols[0]] || []).length;
+              if (onProg) onProg(done, Math.max(last - s + 1, done));
+            }
+          }
+          await Promise.all(
+            Array.from({ length: Math.min(PARALLEL, list.length) }, worker),
+          );
+        }
+        await run(chunks);
+        let end = chunks[chunks.length - 1][1];
+        while (last > end) {
+          // baris ternyata lebih banyak dari perkiraan: ambil sisanya
+          const more = [];
+          for (let r = end + 1; r <= last; r += CHUNK_ROWS)
+            more.push([r, Math.min(last, r + CHUNK_ROWS - 1)]);
+          await run(more);
+          end = more[more.length - 1][1];
+        }
+        res.sort((x, y) => x.a - y.a);
         const out = {};
         cols.forEach((c) => (out[c] = []));
-        if (e < s) return out;
-        const chunks = [];
-        for (let r = s; r <= e; r += CHUNK_ROWS)
-          chunks.push([r, Math.min(e, r + CHUNK_ROWS - 1)]);
-        const results = new Array(chunks.length);
-        let next = 0,
-          done = 0;
-        async function worker() {
-          while (true) {
-            const k = next++;
-            if (k >= chunks.length) return;
-            const a = chunks[k][0],
-              b = chunks[k][1];
-            const j = await apiGet({
-              action: "dump",
-              cols: cols.join("|"),
-              start: a,
-              limit: b - a + 1,
-            });
-            if (!j.ok) throw new Error(j.error || "Gagal mengambil data");
-            results[k] = j.data;
-            done += b - a + 1;
-            if (onProg) onProg(done, e - s + 1);
-          }
-        }
-        await Promise.all([worker(), worker(), worker()]);
-        results.forEach((d) =>
+        res.forEach((x) =>
           cols.forEach((c) => {
-            out[c] = out[c].concat(d[c] || []);
+            out[c] = out[c].concat(x.data[c] || []);
           }),
         );
-        return out;
+        return { out: out, last: last };
       }
 
-      /* ---- Sinkronisasi: ambil hanya order baru + kolom yang belum ada ---- */
+      /* ---- Sinkronisasi: satu permintaan untuk order baru (sekaligus cek kesejajaran data) ---- */
       async function syncData(wanted, onProg) {
         const url = getUrl();
         let st = DC && DC.url === url ? DC : null;
         if (!st) st = { url: url, cols: {}, last: 1, savedAt: 0 };
 
-        // buang kolom yang tidak diminta agar cache tetap ringan
-        const kept = {};
+        const kept = {}; // buang kolom yang tidak diminta agar cache tetap ringan
         wanted.forEach((c) => {
           if (st.cols[c]) kept[c] = st.cols[c];
         });
         st = { url: url, cols: kept, last: st.last, savedAt: st.savedAt };
         let have = Object.keys(st.cols);
-
-        // cek ke server: baris terakhir + pastikan data lokal masih sejajar dengan sheet
-        const probeCols = have.length ? have : [wanted[0]];
-        const startProbe = have.length && st.last >= 2 ? st.last : 2;
-        const pr = await apiGet({
-          action: "dump",
-          cols: probeCols.join("|"),
-          start: startProbe,
-          limit: 1,
-        });
-        if (!pr.ok) throw new Error(pr.error || "Gagal menghubungi server");
-        const lastServer = pr.last;
+        let lastServer = 0;
 
         if (have.length && st.last >= 2) {
-          const bad =
-            lastServer < st.last ||
-            probeCols.some(
+          // mulai dari baris terakhir yang sudah dimiliki: baris itu dipakai untuk memastikan data lokal masih sejajar
+          const t = await fetchTail(have, st.last, 0, onProg);
+          const aligned =
+            t.last >= st.last &&
+            have.every(
               (c) =>
-                String((pr.data[c] || [])[0]) !==
-                String(st.cols[c][st.last - 2]),
+                t.out[c].length > 0 &&
+                String(t.out[c][0]) === String(st.cols[c][st.last - 2]),
             );
-          if (bad) {
+          if (!aligned) {
             st = { url: url, cols: {}, last: 1, savedAt: 0 };
             have = [];
           } // baris bergeser/terhapus -> unduh ulang
-        }
-
-        if (have.length && lastServer > st.last) {
-          const add = await fetchRange(have, st.last + 1, lastServer, onProg);
-          have.forEach((c) => {
-            st.cols[c] = st.cols[c].concat(add[c]);
-          });
+          else {
+            have.forEach((c) => {
+              st.cols[c] = st.cols[c].concat(t.out[c].slice(1));
+            });
+            lastServer = t.last;
+          }
         }
         const missing = wanted.filter((c) => !st.cols[c]);
         if (missing.length) {
-          const full = await fetchRange(missing, 2, lastServer, onProg);
+          const t = await fetchTail(
+            missing,
+            2,
+            lastServer || estLastRows,
+            onProg,
+          );
           missing.forEach((c) => {
-            st.cols[c] = full[c];
+            st.cols[c] = t.out[c];
           });
+          lastServer = Math.max(lastServer, t.last);
         }
-        st.last = Math.max(lastServer, 1);
-        st.savedAt = Date.now();
 
-        const n = st.last - 1;
-        if (wanted.some((c) => st.cols[c].length !== n))
+        // order bisa bertambah di antara dua permintaan: samakan panjang semua kolom (sisanya diambil di sinkron berikutnya)
+        const minLen = Math.min.apply(
+          null,
+          wanted.map((c) => st.cols[c].length),
+        );
+        wanted.forEach((c) => {
+          if (st.cols[c].length > minLen)
+            st.cols[c] = st.cols[c].slice(0, minLen);
+        });
+        st.last = minLen + 1;
+        st.savedAt = Date.now();
+        if (lastServer && st.last > lastServer + 1)
           throw new Error(
             'Data lokal tidak konsisten. Klik "Muat ulang semua".',
           );
         DC = st;
+        estLastRows = st.last;
         await idbSet("cache", st);
       }
 
@@ -2135,7 +2592,11 @@
             ? `<span class="chip">Menampilkan <b>${fmt(startIdx + 1)}–${fmt(startIdx + slice.length)}</b> (terbaru di atas)</span>`
             : "") +
           `<span class="chip ok">⚡ <b>${lastMs < 1 ? "<1" : Math.round(lastMs)}</b> ms</span>` +
-          `<span class="chip">Disinkronkan: <b>${age}</b> · kolom: <b>${selCols.length}</b></span>`;
+          `<span class="chip">Disinkronkan: <b>${age}</b> · kolom: <b>${selCols.length}</b>` +
+          (syncStat
+            ? ` · ${secs(syncStat.ms)} dtk (${syncStat.req} permintaan)`
+            : "") +
+          `</span>`;
         $("pageInfo").textContent = `Halaman ${dPage} dari ${pages}`;
 
         if (!slice.length) {
@@ -2196,44 +2657,70 @@
       }
 
       /* ---- Muat data: tampil dari cache lokal dulu, lalu sinkronkan order baru di latar ---- */
-      async function loadData(force) {
+      async function loadData(force, silent) {
         const m = $("msgData");
         if (!getUrl()) {
-          m.className = "msg err";
-          m.textContent = "Isi Web App URL di menu Integrasi dulu.";
+          if (!silent) {
+            m.className = "msg err";
+            m.textContent = "Isi Web App URL di menu Integrasi dulu.";
+          }
           return;
         }
-        if (syncing) return;
+        if (syncing) {
+          if (!silent) {
+            m.className = "msg muted";
+            m.textContent = "Sedang menyinkronkan, tunggu sebentar...";
+          }
+          return;
+        }
         syncing = true;
-        setDataBusy(true);
+        if (!silent) setDataBusy(true);
+        const t0 = performance.now();
+        netStats = { req: 0, serverMs: 0 };
         try {
           if (force) {
+            if (DC) estLastRows = DC.last;
             DC = null;
           } else if (!DC || DC.url !== getUrl()) {
             const st = await idbGet("cache");
             DC = st && st.url === getUrl() ? st : null;
+            if (DC) estLastRows = DC.last;
           }
           if (DC && selCols.every((c) => DC.cols[c])) onDataReady(); // langsung tampil dari perangkat
-          m.className = "msg muted";
-          m.textContent = DC
-            ? "Menyinkronkan order terbaru..."
-            : "Mengunduh data untuk pertama kali...";
-          await syncData(selCols, (d, t) => {
-            m.textContent =
-              "Mengunduh data… " + fmt(d) + " / " + fmt(t) + " baris";
-          });
+          if (!silent) {
+            m.className = "msg muted";
+            m.textContent = DC
+              ? "Menyinkronkan order terbaru..."
+              : "Mengunduh data...";
+          }
+          await syncData(
+            selCols,
+            silent
+              ? null
+              : (d, t) => {
+                  m.textContent =
+                    "Mengunduh data… " + fmt(d) + " / " + fmt(t) + " baris";
+                },
+          );
           dataLoadedOnce = true;
+          syncStat = {
+            ms: performance.now() - t0,
+            req: netStats.req,
+            serverMs: netStats.serverMs,
+          };
           onDataReady();
-          m.textContent = "";
+          if (!silent) m.textContent = "";
         } catch (e) {
-          m.className = "msg err";
-          m.textContent =
-            "✘ " +
-            e.message +
-            " — jika baru mengubah kode.gs, pastikan sudah deploy versi baru.";
+          if (!silent || !DC) {
+            m.className = "msg err";
+            m.textContent =
+              "✘ " +
+              e.message +
+              " — jika baru mengubah kode.gs, pastikan sudah deploy versi baru.";
+          }
         } finally {
           syncing = false;
-          setDataBusy(false);
+          if (!silent) setDataBusy(false);
         }
       }
 
@@ -2303,7 +2790,7 @@
         dPage = dPage + 1;
         renderData();
       };
-      $("btnRefresh").onclick = () => loadData(false);
+      $("btnRefresh").onclick = () => loadData(false, false);
       $("btnFull").onclick = () => {
         if (
           confirm(
@@ -2447,7 +2934,7 @@
             v = esc(o[col]);
           if (type === "area")
             return `<div class="full"><label>${esc(col)}</label><textarea data-col="${esc(col)}">${v}</textarea></div>`;
-          return `<div><label>${esc(col)}</label><input type="text" data-col="${esc(col)}" value="${v}"${type === "num" ? ' inputmode="numeric"' : ""}></div>`;
+          return `<div><label>${esc(col)}</label><input type="text" data-col="${esc(col)}" value="${v}"${type === "num" ? ' inputmode="numeric"' : ""}${isLockedCol(col) ? ' readonly title="Terisi otomatis dari akun"' : ""}></div>`;
         }).join("");
         $("editModal").classList.remove("hidden");
         const first = $("editForm").querySelector("input");
@@ -2470,6 +2957,7 @@
           .querySelectorAll("[data-col]")
           .forEach((el) => {
             const col = el.dataset.col;
+            if (isLockedCol(col)) return;
             const v = el.value.replace(/\s*\n\s*/g, " ").trim();
             if (NUM_COLS.includes(col)) o[col] = toNum(v);
             else if (col === "NO.HP") o[col] = normPhone(v);
@@ -2666,6 +3154,7 @@
           el.classList.remove("invalid");
         });
         recalcTotal();
+        applyIdentity();
       }
 
       function addFromForm() {
@@ -2680,6 +3169,7 @@
           else if (kind === "phone") o[col] = normPhone(v);
           else o[col] = v;
         });
+        forceIdentity(o);
         // validasi wajib
         const bad = [];
         if (!o["NAMA"]) bad.push("NAMA");
@@ -2704,6 +3194,7 @@
         o._kb = 0;
         o._url = "";
         orders.push(o);
+        if (orders.length === 1) warmUp();
         pushHistory(o);
         fillDatalists();
         if (needsProof(o)) activeIdx = orders.length - 1; // siap tempel (Ctrl+V) bukti untuk order ini
@@ -2775,6 +3266,374 @@
         setMode("form"); // mode default
       }
 
+      /* ===================== LOGIN, SESI & AKUN ===================== */
+      const SESSION_KEY = "authSession";
+      const ROLE_LABEL = { owner: "Admin utama", admin: "Admin", user: "User" };
+
+      function isOwner() {
+        return !!(AUTH && AUTH.user && AUTH.user.role === "owner");
+      }
+      // Nama CS/CRM & Divisi terkunci (otomatis dari akun); hanya admin utama yang boleh mengubah
+      function isLockedCol(col) {
+        return (
+          LOGIN_ENABLED &&
+          (col === "NAMA CS/CRM" || col === "DIVISI") &&
+          !isOwner()
+        );
+      }
+
+      function saveSession() {
+        try {
+          localStorage.setItem(SESSION_KEY, JSON.stringify(AUTH));
+        } catch (e) {}
+      }
+      function loadSession() {
+        try {
+          const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+          if (s && s.token && s.exp > Date.now() && s.user) return s;
+        } catch (e) {}
+        return null;
+      }
+
+      async function idbDel(k) {
+        try {
+          const db = await idbOpen();
+          await new Promise((res, rej) => {
+            const t = db.transaction("kv", "readwrite");
+            t.objectStore("kv").delete(k);
+            t.oncomplete = res;
+            t.onerror = () => rej(t.error);
+          });
+        } catch (e) {}
+      }
+
+      // Hapus semua data pelanggan yang tersimpan di perangkat (cache pencarian, daftar order belum terkirim)
+      function clearLocalData() {
+        DC = null;
+        dataLoadedOnce = false;
+        hayKey = "";
+        hayArr = [];
+        matches = [];
+        idbDel("cache");
+        try {
+          localStorage.removeItem("formKeep");
+        } catch (e) {}
+        orders = [];
+        activeIdx = null;
+        try {
+          render();
+        } catch (e) {}
+        $("dataTbl").innerHTML = "";
+        $("dataInfo").innerHTML = "";
+        $("pageInfo").textContent = "";
+        $("input").value = "";
+        try {
+          resetForm();
+        } catch (e) {}
+        try {
+          closeModal();
+          closeEdit();
+        } catch (e) {}
+      }
+
+      function forceLogout(msg) {
+        AUTH = null;
+        try {
+          localStorage.removeItem(SESSION_KEY);
+        } catch (e) {}
+        clearLocalData();
+        showLogin(msg || "");
+      }
+
+      function doLogout() {
+        if (
+          orders.length &&
+          !confirm(
+            "Ada " +
+              orders.length +
+              " order di daftar yang belum terkirim. Keluar akan menghapusnya. Lanjutkan?",
+          )
+        )
+          return;
+        if (AUTH) api("logout").catch(() => {}); // token terbaca sebelum sesi dihapus
+        forceLogout("");
+      }
+
+      function showLogin(msg) {
+        $("appView").classList.add("hidden");
+        $("loginView").classList.remove("hidden");
+        $("loginPass").value = "";
+        const m = $("loginMsg");
+        m.className = msg ? "msg warn" : "msg";
+        m.textContent = msg || "";
+        $("loginUrl").value = getUrl();
+        $("loginSrv").open = !getUrl();
+        closeMenu();
+        setTimeout(() => {
+          const f = !getUrl()
+            ? $("loginUrl")
+            : $("loginUser").value
+              ? $("loginPass")
+              : $("loginUser");
+          try {
+            f.focus();
+          } catch (e) {}
+        }, 50);
+      }
+
+      async function doLogin() {
+        const m = $("loginMsg"),
+          btn = $("btnLogin");
+        const url = $("loginUrl").value.trim();
+        const username = $("loginUser").value.trim(),
+          password = $("loginPass").value;
+        if (!url) {
+          m.className = "msg err";
+          m.textContent = "Isi Web App URL di Pengaturan server.";
+          $("loginSrv").open = true;
+          return;
+        }
+        if (!username || !password) {
+          m.className = "msg err";
+          m.textContent = "Isi username dan sandi.";
+          return;
+        }
+        try {
+          localStorage.setItem("webappUrl", url);
+        } catch (e) {}
+        $("url").value = url;
+        btn.disabled = true;
+        m.className = "msg muted";
+        m.textContent = "Memeriksa...";
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              action: "login",
+              username: username,
+              password: password,
+              device: (navigator.userAgent || "").slice(0, 160),
+            }),
+          });
+          const j = await res.json();
+          if (!j.ok) {
+            m.className = "msg err";
+            m.textContent = "✘ " + (j.error || "Login gagal.");
+            return;
+          }
+          AUTH = { token: j.token, exp: j.exp, user: j.user };
+          saveSession();
+          $("loginPass").value = "";
+          m.textContent = "";
+          enterApp();
+        } catch (e) {
+          m.className = "msg err";
+          m.textContent =
+            "✘ Gagal terhubung ke server. Periksa Web App URL dan koneksi internet.";
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      function roleText(u) {
+        return (
+          (ROLE_LABEL[u.role] || u.role) + (u.divisi ? " · " + u.divisi : "")
+        );
+      }
+
+      function fillUserUi() {
+        if (!AUTH) return;
+        const u = AUTH.user;
+        $("uName").textContent = u.nama;
+        $("uRole").textContent = roleText(u);
+        $("uAvatar").textContent = (u.nama || "?")
+          .trim()
+          .charAt(0)
+          .toUpperCase();
+        $("acNama").textContent = u.nama;
+        $("acUser").textContent = u.username;
+        $("acRole").textContent = ROLE_LABEL[u.role] || u.role;
+        $("acDiv").textContent = u.divisi || "-";
+        let exp = "-";
+        try {
+          exp = new Date(AUTH.exp).toLocaleString("id-ID", {
+            dateStyle: "medium",
+            timeStyle: "short",
+          });
+        } catch (e) {
+          exp = new Date(AUTH.exp).toLocaleString();
+        }
+        $("acExp").textContent = exp;
+        $("mustBanner").classList.toggle("hidden", !u.mustChange);
+      }
+
+      // Isi otomatis Nama CS/CRM & Divisi di form dari akun yang login
+      function applyIdentity() {
+        if (!AUTH) return;
+        const u = AUTH.user;
+        const a = formEl("NAMA CS/CRM"),
+          b = formEl("DIVISI");
+        if (!a || !b) return;
+        if (!isOwner() || !a.value) a.value = u.nama;
+        if (!isOwner() || !b.value) b.value = u.divisi;
+        a.readOnly = b.readOnly = !isOwner();
+        a.title = b.title = isOwner() ? "" : "Terisi otomatis dari akun Anda";
+      }
+      // Untuk order dari tempel teks / form: nama & divisi selalu dari akun (admin utama boleh menimpa)
+      function forceIdentity(o) {
+        if (!AUTH) return;
+        const u = AUTH.user;
+        if (!isOwner() || !String(o["NAMA CS/CRM"] || "").trim())
+          o["NAMA CS/CRM"] = u.nama;
+        if (!isOwner() || !String(o["DIVISI"] || "").trim())
+          o["DIVISI"] = u.divisi;
+      }
+
+      function enterApp() {
+        $("loginView").classList.add("hidden");
+        $("appView").classList.remove("hidden");
+        fillUserUi();
+        applyIdentity();
+        const h = location.hash.replace("#", "");
+        showPage(PAGES[h] ? h : "input"); // halaman utama = Input Order
+        testConnection(true);
+      }
+
+      // Tanpa login: langsung masuk, sembunyikan bagian akun
+      function enterAppNoLogin() {
+        $("loginView").classList.add("hidden");
+        $("appView").classList.remove("hidden");
+        document
+          .querySelectorAll('.userbox, #btnLogout, a[data-page="akun"]')
+          .forEach((el) => el.classList.add("hidden"));
+        $("integrasiWarn").textContent =
+          "🔒 Siapa pun yang tahu URL ini bisa membaca data dan foto di spreadsheet. Anggap seperti password dan jangan dibagikan sembarangan.";
+        const h = location.hash.replace("#", "");
+        showPage(PAGES[h] && h !== "akun" ? h : "input"); // halaman utama = Input Order
+        testConnection(true);
+      }
+
+      async function bootAuth() {
+        if (!LOGIN_ENABLED) {
+          enterAppNoLogin();
+          return;
+        }
+        const s = loadSession();
+        if (!s || !getUrl()) {
+          showLogin("");
+          return;
+        }
+        AUTH = s;
+        enterApp();
+        try {
+          // cek ke server di latar: sesi masih sah? nama/peran berubah?
+          const j = await api("me");
+          if (j && j.ok && AUTH) {
+            AUTH.user = j.user;
+            AUTH.exp = j.exp;
+            saveSession();
+            fillUserUi();
+            applyIdentity();
+            if (j.user.mustChange) showPage("akun");
+          }
+        } catch (e) {
+          /* tanpa internet: lanjut memakai sesi lokal */
+        }
+      }
+
+      $("btnLogin").onclick = doLogin;
+      ["loginUser", "loginPass", "loginUrl"].forEach((id) =>
+        $(id).addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            doLogin();
+          }
+        }),
+      );
+      $("btnLogout").onclick = doLogout;
+      $("btnLogout2").onclick = doLogout;
+      $("pwShow").addEventListener("change", (e) =>
+        ["pwOld", "pwNew", "pwNew2"].forEach((id) => {
+          $(id).type = e.target.checked ? "text" : "password";
+        }),
+      );
+
+      $("btnChangePw").onclick = async () => {
+        const m = $("msgPw"),
+          btn = $("btnChangePw");
+        const o = $("pwOld").value,
+          n = $("pwNew").value,
+          c = $("pwNew2").value;
+        const fail = (t) => {
+          m.className = "msg err";
+          m.textContent = "✘ " + t;
+        };
+        if (!o || !n) return fail("Isi sandi lama dan sandi baru.");
+        if (n.length < 8) return fail("Sandi baru minimal 8 karakter.");
+        if (n !== c) return fail("Ulangi sandi baru dengan sama persis.");
+        if (n === o) return fail("Sandi baru harus berbeda dari sandi lama.");
+        const wasForced = !!(AUTH && AUTH.user.mustChange);
+        btn.disabled = true;
+        m.className = "msg muted";
+        m.textContent = "Menyimpan...";
+        try {
+          const j = await api("changePassword", {
+            oldPassword: o,
+            newPassword: n,
+          });
+          if (!j.ok) return fail(j.error || "Gagal mengganti sandi.");
+          AUTH = { token: j.token, exp: j.exp, user: j.user };
+          saveSession();
+          ["pwOld", "pwNew", "pwNew2"].forEach((id) => {
+            $(id).value = "";
+          });
+          fillUserUi();
+          applyIdentity();
+          m.className = "msg ok";
+          m.textContent =
+            "✔ Sandi berhasil diganti. Perangkat lain yang memakai akun ini otomatis keluar.";
+          if (wasForced) showPage("input");
+        } catch (e) {
+          if (AUTH) fail("Gagal terhubung ke server.");
+        } finally {
+          btn.disabled = false;
+        }
+      };
+
+      /* ===================== PEMANASAN SERVER & SINKRON OTOMATIS ===================== */
+      // Apps Script yang lama tidak dipakai bisa lambat di permintaan pertama. "Ping" ringan membangunkannya
+      // lebih dulu (saat halaman dibuka, saat kembali ke tab setelah lama, dan saat order pertama ditambahkan).
+      let lastWarm = 0,
+        lastActive = Date.now();
+      async function warmUp() {
+        if (!getUrl() || Date.now() - lastWarm < 60000) return;
+        lastWarm = Date.now();
+        try {
+          await api("ping");
+        } catch (e) {}
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && Date.now() - lastActive > 3 * 60000) warmUp();
+        lastActive = Date.now();
+      });
+      $("btnPing").onclick = () => {
+        lastWarm = 0;
+        testConnection(true);
+      };
+
+      // Saat halaman Data Order terbuka, order baru diambil otomatis tiap 90 detik (diam-diam, hanya order baru)
+      setInterval(() => {
+        if (
+          currentPage === "data" &&
+          !document.hidden &&
+          dataLoadedOnce &&
+          !syncing &&
+          (AUTH || !LOGIN_ENABLED)
+        )
+          loadData(false, true);
+      }, 90000);
+
       /* ===================== INIT ===================== */
       (function init() {
         const d = new Date();
@@ -2791,10 +3650,7 @@
           document.documentElement.getAttribute("data-theme") || "light",
         );
         initForm();
-        // Halaman utama = Input Order (kecuali URL membawa #integrasi / #data)
-        const h = location.hash.replace("#", "");
-        showPage(PAGES[h] ? h : "input");
-        if (getUrl()) testConnection(true); // cek status koneksi diam-diam untuk indikator di sidebar
+        bootAuth(); // tampilkan login, atau langsung masuk jika sesi (7 hari) masih berlaku
       })();
     </script>
   </body>

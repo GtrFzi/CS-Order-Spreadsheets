@@ -2,9 +2,9 @@
 
 **Bulk order entry, payment-proof photos and order browsing for Google Sheets.**
 
-> Lightweight single-file web app + Google Apps Script backend for bulk order entry, payment-proof photo upload (Google Drive) and order browsing in Google Sheets.
+> Lightweight single-file web app + Google Apps Script backend for bulk order entry, payment-proof photo upload (Google Drive) and order browsing in Google Sheets, with per-user login.
 
-Version: `2026.11.04-e`
+Version: `2026.11.25-a`
 
 ---
 
@@ -42,6 +42,19 @@ The project has only two files, no build step and no external dependencies:
 
 ## Features
 
+### Login and accounts
+
+> **Login is OFF by default.** Everything works without it. To turn it on, set `AUTH_ENABLED = true` in `kode.gs` **and** `LOGIN_ENABLED = true` in `index.html`, then follow the login steps in [Setup](#setup). The rest of this section describes the login feature once enabled.
+
+- **Per-user login** with username and password. All data and actions are protected on the server: every request must carry a valid session token, only `login` and `ping` are open.
+- **Roles:** `owner` (main admin), `admin` and `user` (CS or CRM division). All features are the same for every role; only the owner may type a different CS name / division on an order (user management for the owner is planned for phase 2).
+- **The order's CS/CRM name and division come from the logged-in account.** The fields are filled in and locked in the form, overwritten for pasted text, and enforced again on the server, so they cannot be mistyped or spoofed.
+- **7-day session.** After that the user logs in again. Changing a password, or an admin resetting it, signs the account out of every other device.
+- **Users change their own password** (**My Account** page). Accounts created by an admin start with a temporary password that must be changed at first login.
+- **Brute-force protection:** an account is locked for 15 minutes after 5 wrong passwords.
+- **Activity log** (sheet `LOG` in a private spreadsheet): logins (successful, failed, blocked), logouts, password changes, order input and photo uploads. Passwords are never logged.
+- **Logout clears local data:** the on-device search cache and any unsent orders are removed from the device.
+
 ### Input Order
 
 - Two input modes: **Form Input** (default) and **Paste Text**. Both add orders to the same batch preview, so they can be mixed.
@@ -54,6 +67,8 @@ The project has only two files, no build step and no external dependencies:
 - Remove individual orders from the batch before sending.
 - Order date picker (defaults to today).
 - Batches are sent to the sheet in chunks of 100 rows.
+- **Background sending:** after **Send**, the batch leaves the screen at once and is sent in the background (queued in order), so the next order can be entered immediately. A log shows every batch with its total time and the time spent on the server (open sheet / write). If a send fails nothing is lost: the unsent orders go back to the list.
+- Proof photos are uploaded up to 3 at a time. The server is pinged ("warmed up") when the page opens, when you come back to the tab after a few minutes, and when the first order of a batch is added. The **↻** button next to the connection status does it on demand and shows the round-trip time.
 
 ### Payment-proof photos
 
@@ -70,12 +85,12 @@ The project has only two files, no build step and no external dependencies:
 - **Choose where to search:** Name + phone (default), all loaded columns, or any single loaded column. Multiple words must all match.
 - Phone numbers are matched regardless of prefix: `0812…`, `62812…` and `+62812…` find the same order.
 - Date range filter and page sizes of 25 / 50 / 100 / 200 rows. Newest rows first.
-- **Fast updates:** reopening the page shows the local copy immediately, then fetches only new orders in the background (**Sync**). **Reload all** re-downloads everything.
+- **Fast updates:** reopening the page shows the local copy immediately, then fetches only new orders in the background. **Sync** needs a single request; while the page is open new orders are also fetched silently every 90 seconds. **Reload all** re-downloads everything (all chunks are requested in parallel) and is only needed when old rows were edited or deleted directly in the spreadsheet. The chip under the table shows how long the last sync took.
 - A **Detail** button loads the full row (all 27 columns) from the sheet; a **View** button opens the payment-proof photo in a viewer window.
 
 ### Interface
 
-- Sidebar navigation: **Integration**, **Input Order**, **Data Order**.
+- Sidebar navigation: **Integration**, **Input Order**, **Data Order**, **My Account**; the sidebar shows the signed-in name and role.
 - Light and dark mode (follows the system setting and remembers your choice).
 - Responsive layout; the sidebar becomes a slide-in menu on small screens.
 - Connection status indicator in the sidebar.
@@ -87,12 +102,17 @@ The project has only two files, no build step and no external dependencies:
 
 ```text
 Browser (index.html)
-    |   GET  ?action=ping | dump | row | photo  (read)
-    |   POST {action:'upload'} | {rows:[...]}    (write)
+    |   POST {action, token, ...}   (every request; the token is never put in the URL)
+    |       login | ping                                   (no token)
+    |       me | changePassword | logout | status          (account)
+    |       dump | row | photo                              (read data)
+    |       upload | rows                                   (write data)
     v
 Google Apps Script Web App (kode.gs)
-    |-- Google Sheets : order rows (one row per order)
-    '-- Google Drive  : proof photos in "BUKTI ORDER JOSSVIT/YYYY-MM/"
+    |-- verifies the signed session token, then checks the account is still active
+    |-- Google Sheets (orders)        : one row per order
+    |-- Google Sheets (private users) : sheets USERS and LOG
+    '-- Google Drive                  : proof photos in "BUKTI ORDER JOSSVIT/YYYY-MM/"
 ```
 
 The Web App URL is entered once on the **Integration** page and stored in the browser's `localStorage`. It is never written into the project files.
@@ -101,7 +121,7 @@ The Web App URL is entered once on the **Integration** page and stored in the br
 
 ## Setup
 
-**Requirements:** a Google account, a Google Spreadsheet and any modern browser.
+**Requirements:** a Google account, a Google Spreadsheet for orders, a second **private** empty Google Spreadsheet for users and logs, and any modern browser.
 
 ### Step 1 — Prepare the backend
 
@@ -109,34 +129,52 @@ The Web App URL is entered once on the **Integration** page and stored in the br
 2. Replace the default code with the contents of `kode.gs`.
 3. Edit the configuration constants at the top of the file:
 
-| Constant          | Description                                                                                                                                                 |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SPREADSHEET_ID`  | ID of the spreadsheet (the part of its URL between `/d/` and `/edit`). Leave empty if the script was created from inside the spreadsheet (container-bound). |
-| `SHEET_NAME`      | Name of the sheet that stores orders. Created automatically if it does not exist.                                                                           |
-| `TIMEZONE`        | Default: `Asia/Jakarta`.                                                                                                                                    |
-| `PHOTO_ROOT_NAME` | Name of the Drive folder for photos (created automatically).                                                                                                |
+| Constant                                         | Description                                                                                                                                                 |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SPREADSHEET_ID`                                 | ID of the spreadsheet (the part of its URL between `/d/` and `/edit`). Leave empty if the script was created from inside the spreadsheet (container-bound). |
+| `SHEET_NAME`                                     | Name of the sheet that stores orders. Created automatically if it does not exist.                                                                           |
+| `TIMEZONE`                                       | Default: `Asia/Jakarta`.                                                                                                                                    |
+| `AUTH_ENABLED`                                   | `false` (default) = no login. `true` = login required (see Setup).                                                                                          |
+| `AUTH_SPREADSHEET_ID`                            | ID of the **private** spreadsheet that stores users and the activity log (sheets `USERS` and `LOG` are created automatically). Share it with nobody.        |
+| `SESSION_DAYS`                                   | Login session length, default `7`.                                                                                                                          |
+| `MIN_PASSWORD_LEN`, `MAX_FAILED`, `LOCK_MINUTES` | Password length, wrong-password limit and lock time (defaults 8, 5, 15).                                                                                    |
+| `HASH_ROUNDS`                                    | Password hashing rounds, default `300`.                                                                                                                     |
+| `PHOTO_ROOT_NAME`                                | Name of the Drive folder for photos (created automatically).                                                                                                |
 
 ### Step 2 — Authorize Google Drive access (once)
 
 1. In the Apps Script editor, choose the function **`authorize`** in the function dropdown and click **Run**.
 2. Review permissions and click **Allow**. If Google shows "app not verified", choose **Advanced > Go to project (unsafe)**; this is your own script.
 
-### Step 3 — Deploy as a Web App
+### Step 3 — Create the main admin account (only when login is enabled)
+
+1. In the Apps Script editor open **Project Settings** (gear icon) > **Script properties** > **Add script property** and add:
+   - `OWNER_USERNAME` — lowercase username, for example `owner`
+   - `OWNER_NAME` — the name shown in the app and written in the order's CS/CRM column
+   - `OWNER_PASSWORD` — a **temporary** password (at least 8 characters)
+2. Choose the function **`setupOwner`** and click **Run**. The temporary password is deleted from the properties automatically, and you must change it at first login.
+3. Do not delete the properties `PEPPER` and `TOKEN_SECRET` (created automatically). If they are lost, every password must be reset.
+
+**Adding staff (until the user-management page exists):** add the script properties `NEW_USERNAME`, `NEW_NAME`, `NEW_ROLE` (`user` or `admin`), `NEW_DIVISI` (`CS` or `CRM`) and `NEW_PASSWORD` (temporary), then run **`createUser`**.
+**Forgotten password:** add `RESET_USERNAME` and `RESET_PASSWORD` (temporary), then run **`resetPassword`**. The user is signed out everywhere and must choose a new password at the next login.
+
+### Step 4 — Deploy as a Web App
 
 1. **Deploy > New deployment**, type **Web app**.
-2. **Execute as:** Me. **Who has access:** Anyone.
+2. **Execute as:** Me. **Who has access:** Anyone (every data request still needs a login token).
 3. Click **Deploy** and copy the Web App URL (ends with `/exec`).
 
 After every later change to `kode.gs`, use **Deploy > Manage deployments > Edit > New version > Deploy**. The URL stays the same.
 
-### Step 4 — Connect the front end
+### Step 5 — Connect the front end
 
 1. Open `index.html` in a browser.
-2. Go to **Integration**, paste the Web App URL and click **Save & test connection**. The sidebar indicator turns green when connected.
+2. **Without login (default):** go to **Integration**, paste the Web App URL and click **Save & test connection**.
+3. **With login enabled:** on the login screen open **Pengaturan server**, paste the Web App URL (asked once per device), sign in with your username and temporary password, and choose a new password when prompted.
 
-### Step 5 — Start using it
+### Step 6 — Start using it
 
-Open **Input Order**, fill in the form (or switch to **Paste Text**), review the batch, attach photos if needed and send.
+Open **Input Order**, fill in the form (or switch to **Paste Text**), review the batch, attach photos if needed and send. Your name and division are added to every order automatically.
 
 ---
 
@@ -206,19 +244,23 @@ Notes:
 
 ## Backend endpoints
 
-Defined in `kode.gs`:
+Defined in `kode.gs`. All requests are `POST` with a JSON body `{ "action": "...", "token": "...", ... }` sent as `Content-Type: text/plain` (this avoids CORS preflight requests). `GET` only answers a connection ping.
 
-| Method | Request                                                                | Description                                                                                       |
-| ------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `GET`  | `?action=ping`                                                         | Connection test                                                                                   |
-| `GET`  | `?action=list&page=1&pageSize=50&q=text&from=yyyy-mm-dd&to=yyyy-mm-dd` | Server-side paginated search, newest first (kept for compatibility; the web page now uses `dump`) |
-| `GET`  | `?action=dump&cols=NAMA\|NO.HP&start=2&limit=2000`                     | Returns only the requested columns for a row range (used to build the local search index)         |
-| `GET`  | `?action=row&row=N`                                                    | Returns one full row (used by the Detail view)                                                    |
-| `GET`  | `?action=photo&id=FILE_ID`                                             | Returns a proof photo (base64); only files inside the photo folder are served                     |
-| `POST` | `{"action":"upload", ...}`                                             | Uploads one photo to Drive                                                                        |
-| `POST` | `{"rows":[ {...}, ... ]}`                                              | Appends orders to the sheet                                                                       |
+| Action           | Token | Description                                                                                                       |
+| ---------------- | ----- | ----------------------------------------------------------------------------------------------------------------- |
+| `ping`           | no    | Server check                                                                                                      |
+| `login`          | no    | `username`, `password`, `device` → session token (7 days) and profile                                             |
+| `me`             | yes   | Current profile and session expiry                                                                                |
+| `changePassword` | yes   | `oldPassword`, `newPassword` → new token; all other sessions are revoked                                          |
+| `logout`         | yes   | Writes the logout to the log (the token is discarded on the device)                                               |
+| `status`         | yes   | Order sheet name and last row (connection test after login)                                                       |
+| `dump`           | yes   | `cols=NAMA\|NO.HP`, `start`, `limit` → only the requested columns for a row range (builds the local search index) |
+| `row`            | yes   | `row=N` → one full row (Detail view)                                                                              |
+| `photo`          | yes   | `id` → a proof photo (base64); only files inside the photo folder tree are served                                 |
+| `upload`         | yes   | Uploads one photo to Drive                                                                                        |
+| `rows`           | yes   | `rows:[...]` → appends orders (max 200 per request). CS name and division are taken from the account              |
 
-POST requests use `Content-Type: text/plain` to avoid CORS preflight requests.
+Responses use `{ "ok": false, "code": "AUTH" }` for an invalid or expired session and `"code": "MUST_CHANGE"` while a temporary password is still in use.
 
 ---
 
@@ -226,18 +268,26 @@ POST requests use `Content-Type: text/plain` to avoid CORS preflight requests.
 
 > **Please read before using or publishing this project.**
 
-- The Web App is deployed with access **Anyone** and has **no authentication**. Anyone who knows the `/exec` URL can read order data, read proof photos and add rows. Treat the URL like a password: do not publish or share it widely.
-- Never commit your Web App URL or real spreadsheet ID to a public repository. Leave `SPREADSHEET_ID` empty (or use a placeholder) in the published copy of `kode.gs`.
+- The Web App is deployed with access **Anyone**, but **every action except `login` and `ping` requires a signed session token**. Without a valid login nobody can read order data, read photos or add rows.
+- Passwords are never stored in plain text: they are hashed (salted HMAC-SHA256 with a secret key kept in Script properties, not in the spreadsheet). Nobody, including the owner, can read a password. Resetting is the only option.
+- A session token is signed by the server, expires after 7 days and is invalidated immediately when the account is disabled, its password is changed or it is reset.
+- The user spreadsheet (`USERS`, `LOG`) must stay **private to the owner**: it holds password hashes and account details. Do not share it.
+- Orders are written to text-formatted cells, so values starting with `=` are stored as text and never run as spreadsheet formulas.
+- Never commit your Web App URL or real spreadsheet IDs to a public repository. Leave `SPREADSHEET_ID` and `AUTH_SPREADSHEET_ID` empty (or use placeholders) in the published copy of `kode.gs`, and never put passwords in code.
 - Photos are stored privately in your Drive. They are shown in the page only through the script; do not move them out of the `BUKTI ORDER JOSSVIT` folder tree.
 - Orders contain personal data (names, phone numbers, addresses). Handle and store them according to the applicable privacy rules.
-- For instant search, the Data Order page keeps a copy of the selected columns in the browser (IndexedDB) on each device. Do not use it on shared or public computers, and clear the browser data when a device is retired. Selecting fewer columns keeps less personal data on the device.
-- For stronger protection, add a shared secret token that the page sends and `kode.gs` verifies, or restrict the Web App to your organization.
+- For instant search, the Data Order page keeps a copy of the selected columns in the browser (IndexedDB) on each device. Logging out (or an expired or revoked session) clears that copy and any unsent orders. Do not use the app on shared or public computers, and clear the browser data when a device is retired. Selecting fewer columns keeps less personal data on the device.
 
 ---
 
 ## Limitations
 
 - The **Data Order** page is read-only (no edit or delete of saved rows).
+- Phase 1 of the login: there is no user-management page yet (accounts are created and reset from the Apps Script editor), no self-service "forgot password" and no activity viewer inside the app; the `LOG` sheet can be read in the private spreadsheet.
+- The client IP address is not available in Apps Script. Only the time and the browser/device string are logged, and the device string can be faked.
+- A user who types a wrong password 5 times locks that account for 15 minutes, including the real owner of the account.
+- Password hashing uses a salted, keyed HMAC-SHA256 loop, not bcrypt. It is adequate for an internal tool when passwords are long enough, but it is not bank-grade.
+- Changes made directly in the `USERS` sheet can take up to 10 minutes to apply because users are cached briefly on the server.
 - There is no duplicate detection; do not send the same order twice.
 - The first load of the Data Order page downloads the selected columns once (a few seconds for several thousand rows; longer for very large sheets or when all columns are selected). Later visits only fetch new rows.
 - Search runs on the local copy. New orders appear after **Sync**; changes or deletions made directly in the spreadsheet to existing rows appear after **Reload all**.
@@ -251,6 +301,18 @@ POST requests use `Content-Type: text/plain` to avoid CORS preflight requests.
 
 **"Failed to connect"**
 Check that the deployment is a Web App with access "Anyone" and that the URL ends with `/exec`. After editing `kode.gs`, deploy a **new version**.
+
+**Sending or syncing feels slow**
+Look at the numbers the app shows. In the send log, "terkirim dalam X dtk — proses di server Y dtk (buka sheet A, tulis B dtk)": if Y is small but X is large, the time is lost in the network / Apps Script start-up (try the ↻ button first, and keep the page open so the server stays warm). If "buka sheet" is large, the spreadsheet itself is heavy to open (many sheets or heavy formulas): move the order sheet to a lighter spreadsheet or use the Google Sheets advanced service. If "tulis" is large, formulas or triggers that depend on the order sheet are recalculating on every write.
+
+**"Sesi tidak valid atau sudah berakhir"** (login enabled)
+The 7-day session expired, or the password was changed/reset or the account disabled. Sign in again.
+
+**Login says "Terlalu banyak percobaan gagal"**
+The account is locked for 15 minutes after 5 wrong passwords. Wait, or ask the owner to run `resetPassword`.
+
+**Nobody can log in after a restore or copy of the project**
+The Script properties `PEPPER` / `TOKEN_SECRET` must be kept. If they were deleted or the script was copied, run `resetPassword` for each account (create the owner again with `setupOwner` if the `USERS` sheet is empty).
 
 **Function `authorize` is not in the Run dropdown**
 Apps Script hides functions whose names end with an underscore. Use the function named exactly `authorize` (no underscore).
