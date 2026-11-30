@@ -796,9 +796,43 @@ function ping_() {
   return { ok: true, message: "Server aktif" };
 }
 
-// GET hanya untuk cek server. Semua data & aksi lewat POST dengan token.
-function doGet() {
-  return json_(ping_());
+// GET = cek server. Saat login NONAKTIF, GET juga melayani aksi baca cara lama (dump/row/photo/status)
+// agar salinan index.html versi lama di perangkat lain tetap berjalan. Saat login aktif, GET hanya ping.
+function doGet(e) {
+  if (AUTH_ENABLED) return json_(ping_());
+  const t0 = Date.now();
+  const p = (e && e.parameter) || {};
+  try {
+    switch (String(p.action || "ping")) {
+      case "dump":
+        return json_(withMs_(dumpCols_(p), t0));
+      case "row":
+        return json_(withMs_(getRow_(p), t0));
+      case "photo":
+        return json_(withMs_(getPhoto_(p.id), t0));
+      case "ping":
+      case "status": {
+        const sh = getSheet_();
+        return json_(
+          withMs_(
+            {
+              ok: true,
+              message: 'Terhubung ke sheet "' + sh.getName() + '"',
+              lastRow: sh.getLastRow(),
+            },
+            t0,
+          ),
+        );
+      }
+      default:
+        return json_({ ok: false, error: "Aksi tidak dikenal." });
+    }
+  } catch (err) {
+    return json_({
+      ok: false,
+      error: "Terjadi kesalahan di server: " + String(err),
+    });
+  }
 }
 
 function doPost(e) {
@@ -810,7 +844,9 @@ function doPost(e) {
     return json_({ ok: false, error: "Permintaan tidak valid." });
   }
   try {
-    const action = String(body.action || "");
+    const action = String(
+      body.action || (!AUTH_ENABLED && Array.isArray(body.rows) ? "rows" : ""),
+    ); // kiriman versi lama: {rows:[...]}
     if (action === "ping") return json_(ping_()); // ringan: tanpa membuka spreadsheet (untuk "pemanasan")
 
     let user = null,

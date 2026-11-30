@@ -1008,7 +1008,7 @@
             <span id="themeLabel">Mode gelap</span>
           </button>
           <div class="muted" style="font-size: 11.5px; text-align: center">
-            Versi 2026.11.25-a
+            Versi 2026.11.28-a
           </div>
         </div>
       </aside>
@@ -1294,6 +1294,24 @@
                 <div>
                   <label for="scope">Cari di</label>
                   <select id="scope" style="min-width: 190px"></select>
+                </div>
+                <div>
+                  <label>Tampilkan</label>
+                  <div class="seg" id="segRows">
+                    <button
+                      data-rows="cs"
+                      class="active"
+                      title="Sembunyikan baris tanpa No. HP dan tanpa Nama CS/CRM (mis. data yang ditambahkan tim gudang langsung di spreadsheet)"
+                    >
+                      Hanya order CS
+                    </button>
+                    <button
+                      data-rows="all"
+                      title="Seperti isi spreadsheet apa adanya"
+                    >
+                      Semua baris
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label for="dFrom">Dari tanggal</label>
@@ -2265,6 +2283,56 @@
         dateKey = [],
         lastMs = 0,
         dPage = 1;
+
+      /* ---- Pemilah baris: semua baris spreadsheet / hanya order CS ----
+   Order CS selalu punya No. HP dan/atau Nama CS/CRM. Baris yang keduanya kosong (mis. input tim gudang
+   berisi nomor resi saja) dianggap non-CS dan disembunyikan. Nomor "Baris" tetap nomor baris spreadsheet. */
+      let rowMode = (function () {
+        try {
+          return localStorage.getItem("rowMode") === "all" ? "all" : "cs";
+        } catch (e) {
+          return "cs";
+        }
+      })();
+      let csFlag = [],
+        nonCsTotal = 0;
+      // Kolom yang dipakai untuk membedakan selalu ikut dimuat (walau tidak ditampilkan)
+      function wantedCols() {
+        return HEADERS.filter(
+          (h) => selCols.includes(h) || h === "NO.HP" || h === "NAMA CS/CRM",
+        );
+      }
+      function buildCsFlags() {
+        csFlag = [];
+        nonCsTotal = 0;
+        if (!DC) return;
+        const n = DC.last - 1,
+          ph = DC.cols["NO.HP"] || [],
+          cs = DC.cols["NAMA CS/CRM"] || [];
+        csFlag = new Uint8Array(n);
+        for (let i = 0; i < n; i++) {
+          const a =
+            ph[i] === null || ph[i] === undefined ? "" : String(ph[i]).trim();
+          const b =
+            cs[i] === null || cs[i] === undefined ? "" : String(cs[i]).trim();
+          if (a !== "" || b !== "") csFlag[i] = 1;
+          else nonCsTotal++;
+        }
+      }
+      function rowModeChip() {
+        if (!DC) return "";
+        const n = DC.last - 1;
+        return rowMode === "cs"
+          ? `<span class="chip">Hanya order CS · <b>${fmt(nonCsTotal)}</b> baris non-CS disembunyikan (spreadsheet: ${fmt(n)} baris)</span>`
+          : `<span class="chip">Semua baris spreadsheet (${fmt(n)}) · termasuk <b>${fmt(nonCsTotal)}</b> baris non-CS</span>`;
+      }
+      function syncRowModeUi() {
+        document
+          .querySelectorAll("#segRows button")
+          .forEach((b) =>
+            b.classList.toggle("active", b.dataset.rows === rowMode),
+          );
+      }
       const CHUNK_ROWS = 3000,
         PARALLEL = 4;
       let estLastRows = 0,
@@ -2531,8 +2599,10 @@
         }
 
         const out = [];
+        const csOnly = rowMode === "cs";
         for (let i = n - 1; i >= 0; i--) {
           // terbaru (baris paling bawah) dulu
+          if (csOnly && !csFlag[i]) continue; // sembunyikan baris non-CS (nomor baris tidak berubah)
           if (from || to) {
             const k = dateKey[i];
             if (!k) continue;
@@ -2588,6 +2658,7 @@
           : "-";
         $("dataInfo").innerHTML =
           `<span class="chip">${filtered ? "Hasil" : "Total data"}: <b>${fmt(total)}</b> baris</span>` +
+          rowModeChip() +
           (slice.length
             ? `<span class="chip">Menampilkan <b>${fmt(startIdx + 1)}–${fmt(startIdx + slice.length)}</b> (terbaru di atas)</span>`
             : "") +
@@ -2649,6 +2720,7 @@
 
       function onDataReady() {
         buildDateKeys();
+        buildCsFlags();
         hayKey = "";
         rebuildScope();
         renderColPicker();
@@ -2686,7 +2758,7 @@
             DC = st && st.url === getUrl() ? st : null;
             if (DC) estLastRows = DC.last;
           }
-          if (DC && selCols.every((c) => DC.cols[c])) onDataReady(); // langsung tampil dari perangkat
+          if (DC && wantedCols().every((c) => DC.cols[c])) onDataReady(); // langsung tampil dari perangkat
           if (!silent) {
             m.className = "msg muted";
             m.textContent = DC
@@ -2694,7 +2766,7 @@
               : "Mengunduh data...";
           }
           await syncData(
-            selCols,
+            wantedCols(),
             silent
               ? null
               : (d, t) => {
@@ -2764,6 +2836,17 @@
         applyFilters();
         renderData();
       }
+      document.getElementById("segRows").addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-rows]");
+        if (!b) return;
+        rowMode = b.dataset.rows === "all" ? "all" : "cs";
+        try {
+          localStorage.setItem("rowMode", rowMode);
+        } catch (err) {}
+        syncRowModeUi();
+        refilter();
+      });
+      syncRowModeUi();
       $("q").addEventListener("input", () => {
         clearTimeout(qTimer);
         qTimer = setTimeout(refilter, 80);

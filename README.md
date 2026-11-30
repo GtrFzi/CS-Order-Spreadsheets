@@ -4,7 +4,7 @@
 
 > Lightweight single-file web app + Google Apps Script backend for bulk order entry, payment-proof photo upload (Google Drive) and order browsing in Google Sheets, with per-user login.
 
-Version: `2026.11.25-a`
+Version: `2026.11.28-a`
 
 ---
 
@@ -83,6 +83,7 @@ The project has only two files, no build step and no external dependencies:
 - **Instant search:** the selected columns are downloaded once and kept on the device (IndexedDB). Searching, date filtering and paging then run locally in milliseconds (about 2 ms on 7,800 rows in tests), with no round trip to Google. Results update as you type.
 - **Choose how much to load:** pick which columns are loaded (presets: Minimal, Ringkas/Compact, Lengkap/Full, or custom). The fewer columns, the faster the first load and the smaller the local copy. The Date column is always loaded.
 - **Choose where to search:** Name + phone (default), all loaded columns, or any single loaded column. Multiple words must all match.
+- **Show: CS orders only / all rows.** Rows that other teams add directly in the spreadsheet (for example the warehouse team: only a tracking number in the name column, no phone number and no CS name) can be hidden with one switch. A row counts as a CS order when it has a phone number **or** a CS/CRM name. The **Row** column always shows the real spreadsheet row number, so numbers stay identical in both modes and only the totals differ; the summary chip shows how many non-CS rows are hidden. The choice is remembered per device and defaults to "CS orders only". The two columns used to tell them apart are always loaded in the background, even when not shown.
 - Phone numbers are matched regardless of prefix: `0812…`, `62812…` and `+62812…` find the same order.
 - Date range filter and page sizes of 25 / 50 / 100 / 200 rows. Newest rows first.
 - **Fast updates:** reopening the page shows the local copy immediately, then fetches only new orders in the background. **Sync** needs a single request; while the page is open new orders are also fetched silently every 90 seconds. **Reload all** re-downloads everything (all chunks are requested in parallel) and is only needed when old rows were edited or deleted directly in the spreadsheet. The chip under the table shows how long the last sync took.
@@ -259,6 +260,8 @@ Defined in `kode.gs`. All requests are `POST` with a JSON body `{ "action": "...
 | `photo`          | yes   | `id` → a proof photo (base64); only files inside the photo folder tree are served                                 |
 | `upload`         | yes   | Uploads one photo to Drive                                                                                        |
 | `rows`           | yes   | `rows:[...]` → appends orders (max 200 per request). CS name and division are taken from the account              |
+
+While login is **off**, `GET ?action=dump|row|photo|status` and the old body `{ "rows": [...] }` (without `action`) are still accepted, so older copies of `index.html` keep working. With login on, `GET` only answers a ping and every other request needs a token.
 
 Responses use `{ "ok": false, "code": "AUTH" }` for an invalid or expired session and `"code": "MUST_CHANGE"` while a temporary password is still in use.
 
